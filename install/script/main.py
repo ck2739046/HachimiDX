@@ -1,4 +1,5 @@
 import datetime
+import json
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,8 @@ from .op_result import OpResult, err, ok, print_op_result
 
 ROOT = Path(__file__).resolve().parents[2]  # 往上三级目录
 
+VERSION_FILE_PATH = ROOT / "src" / "version.json"
+
 # 在 ask_language() 中赋值
 T = en_us
 
@@ -32,7 +35,7 @@ USE_PyPI_Mirror = False
 # 特殊返回码：告知 install.bat 安装成功且用户选择立即启动软件，跳过 pause
 EXIT_LAUNCH_HACHIMIDX = 273
 
-# 由 install.bat / install_lite.bat 传入的参数
+# 由 read_edition() 根据 src/version.json 赋值
 IS_LITE = False
 
 # 两个版本共用的基础依赖
@@ -59,6 +62,27 @@ LITE_ONLY_DEPENDENCIES = [
 ]
 
 
+def read_edition() -> OpResult[str]:
+    """从 src/version.json 读取 edition（full / lite）。"""
+    if not VERSION_FILE_PATH.is_file():
+        return err(f"Version file not found: {VERSION_FILE_PATH}")
+
+    try:
+        data = json.loads(VERSION_FILE_PATH.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        return err(f"Failed to read version file: {VERSION_FILE_PATH}", error_raw=e)
+
+    if not isinstance(data, dict):
+        return err(f"Version file root must be a JSON object: {VERSION_FILE_PATH}")
+
+    edition = data.get("edition")
+    if not isinstance(edition, str) or edition.strip().lower() not in ("full", "lite"):
+        return err(
+            f"Version file field 'edition' must be 'full' or 'lite', got: {edition!r}"
+        )
+    return ok(edition.strip().lower())
+
+
 def main():
 
     # 日志位置由 install.bat 以参数传入
@@ -68,7 +92,6 @@ def main():
         )
 
     global IS_LITE
-    IS_LITE = len(sys.argv) > 2 and str(sys.argv[2]).strip() == "1"
 
     # 必须在任何输出之前接手控制台，日志靠跟随屏幕缓冲区产生
     console_journal.start(Path(sys.argv[1]))
@@ -106,6 +129,12 @@ def main():
                 )
             )
             T = zh_cn
+
+        edition_result = read_edition()
+        if not edition_result.is_ok:
+            print(red(print_op_result(edition_result)))
+            sys.exit(1)
+        IS_LITE = edition_result.value == "lite"
 
         # ask whether to use PyPI mirror
         ask_use_pypi_mirror()
@@ -591,7 +620,7 @@ def ask_open_hachimidx() -> None:
         print(note_on_hint(yellow(T.input_hint), T.open_hachimidx.defaulting))
     # 启动 HachimiDX
     print("\n-----\n")
-    exe = ROOT / ("HachimiDX-Lite.exe" if IS_LITE else "HachimiDX.exe")
+    exe = ROOT / "HachimiDX.exe"
     if not exe.exists():
         print(red(T.open_hachimidx.not_found))
         return
