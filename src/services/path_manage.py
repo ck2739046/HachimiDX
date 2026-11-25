@@ -40,6 +40,8 @@ class PathManage:
     LOCALES_DIR: Path = RESOURCES_DIR / "locales"
     WORKERS_DIR: Path = ROOT_DIR / "src" / "services" / "workers"
 
+    VERSION_JSON_PATH: Path = ROOT_DIR / "src" / "version.json"
+
     # 资源文件
 
     APP_ICON_PATH: Path = RESOURCES_DIR / "icon.ico"
@@ -289,8 +291,9 @@ class PathManage:
             if not dir_path.is_dir():
                 dir_path.mkdir(parents=True, exist_ok=True)
 
-        # 检查资源文件是否存在
+        # 检查必须存在的文件
         for file_path in [
+            cls.VERSION_JSON_PATH,
             cls.APP_ICON_PATH,
             cls.CLICK_TEMPLATE_PATH,
             cls.TEST_H264_PATH,

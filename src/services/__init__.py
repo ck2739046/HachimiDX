@@ -9,6 +9,8 @@ _LAZY_MAP: dict[str, str] = {
     "PathManage": ".path_manage",
     "ModelPaths": ".path_manage",
     "ResolvedModels": ".path_manage",
+    "AppInfoManage": ".app_info_manage",
+    "AppInfo": ".app_info_manage",
     "SettingsManage": ".settings_manage",
     "ModelInferenceManage": ".model_inference_manage",
     "ModelInferenceCheckResult": ".model_inference_manage",
