@@ -2,7 +2,7 @@ from pathlib import Path
 
 import cv2
 
-from src.services import ModelInferenceManage, PathManage, SettingsManage
+from src.services import AppInfoManage, ModelInferenceManage, PathManage, SettingsManage
 
 from .build_worker_cmd import build_cmd_head_python_exe
 from .schemas.auto_rechart_config import AutoRechartConfig_Definition
@@ -36,6 +36,9 @@ def build_auto_rechart_cmd(data: AutoRechartModel) -> OpResult[list[str]]:
 
     try:
         cmd = build_cmd_head_python_exe(PathManage.AUTO_RECHART_WORKER_PATH)
+
+        cmd.append("--app_version")
+        cmd.append(AppInfoManage.get().version)
 
         std_video_path = None
 

@@ -40,7 +40,6 @@ from src.core.auto_rechart.tool import install_ort_cpu_thread_tuning
 from src.core.schemas.media_config import MediaType
 from src.core.schemas.op_result import print_op_result
 from src.core.tools import redirect_native_stderr
-from src.main import VERSION
 from src.services import I18nManage, PathManage
 
 # worker 子进程没有经过 I18nManage.init(), 这里按父进程传入的 locale 环境变量初始化
@@ -75,6 +74,10 @@ def main(args: list[str]) -> bool:
     try:
         # --key value 成对输入
         cfg = {args[i][2:]: args[i + 1] for i in range(0, len(args), 2)}
+
+        app_version = _get_cfg(cfg, "app_version")
+        if not app_version:
+            return _fail("Missing --app_version parameter.")
 
         is_standardize_enabled = _as_bool(cfg["is_standardize_enabled"])
         is_detect_enabled = _as_bool(cfg["is_detect_enabled"])
@@ -165,7 +168,7 @@ def main(args: list[str]) -> bool:
                 batch_cls=_get_cfg(cfg, "predict_batch_size_classify", int),
                 cls_break_model_path=model_paths.cls_break,
                 cls_ex_model_path=model_paths.cls_ex,
-                app_version=VERSION,
+                app_version=app_version,
             )
             if not result.is_ok:
                 return _fail(print_op_result(result))
