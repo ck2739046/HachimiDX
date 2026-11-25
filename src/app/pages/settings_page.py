@@ -15,6 +15,7 @@ from src.core.tools import (
     show_notify_dialog,
 )
 from src.services import (
+    AppInfoManage,
     ModelInferenceManage,
     PathManage,
     SettingsManage,
@@ -156,7 +157,7 @@ class SettingsPage(BaseOutputPage):
         self._apply_label_column_width()
 
         # Lite 版无模型推理功能，隐藏相关组件
-        if PathManage.is_lite():
+        if AppInfoManage.is_lite():
             self.model_divider.setVisible(False)
             self.model_backend_row.setVisible(False)
             self.inference_device_row.setVisible(False)

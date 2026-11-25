@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from src.services import PathManage, TaskInfo, TaskStatus, task_scheduler_api
+from src.services import AppInfoManage, TaskInfo, TaskStatus, task_scheduler_api
 
 from ..ui_style import UI_Style
 from ..widgets import (
@@ -67,7 +67,7 @@ class TasksPage(BaseOutputPage):
         )
 
         # Lite 版无自动抄谱任务，隐藏面板
-        if PathManage.is_lite():
+        if AppInfoManage.is_lite():
             auto_rechart_panel.setVisible(False)
 
         self.content_layout.addWidget(auto_rechart_panel)

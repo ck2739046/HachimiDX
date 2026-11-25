@@ -25,6 +25,7 @@ from src.core.schemas.settings_config import (
 )
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.services import (
+    AppInfoManage,
     MajdataSession,
     PathManage,
     SettingsManage,
@@ -40,7 +41,7 @@ from .ui_style import UI_Style
 from .widgets import SegmentedNavBar, SquareWidget, widget_utils
 
 # Lite 版跳过导入 auto_rechart_page
-if not PathManage.is_lite():
+if not AppInfoManage.is_lite():
     from .pages.auto_rechart_page import AutoRechartPage
 
 
@@ -157,7 +158,7 @@ class RightPanel(QWidget):
             i18n.t("app.nav_bar.tasks_label"),
             i18n.t("app.nav_bar.settings_label"),
         ]
-        if not PathManage.is_lite():
+        if not AppInfoManage.is_lite():
             nav_items.insert(1, i18n.t("app.nav_bar.auto_rechart_label"))
         # nav_tooltips = [
         #     i18n.t("app.nav_bar.majdata_desc"),
@@ -184,7 +185,7 @@ class RightPanel(QWidget):
         self.stack.addWidget(self.majdata_page)
         # 1: Auto Rechart (Lite 版无此页)
         self.auto_rechart_page = None
-        if not PathManage.is_lite():
+        if not AppInfoManage.is_lite():
             self.auto_rechart_page = AutoRechartPage()
             self.stack.addWidget(self.auto_rechart_page)
         # 2: Tools
@@ -196,7 +197,7 @@ class RightPanel(QWidget):
         self.stack.addWidget(SettingsPage())
 
         # 连接信号：Measure Bpm → Auto Rechart 一键填入
-        if not PathManage.is_lite():
+        if not AppInfoManage.is_lite():
             self.tools_page.request_send_to_auto_rechart.connect(
                 self._on_send_to_auto_rechart
             )

@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from src.services import PathManage
+from src.services import AppInfoManage, PathManage
 
 from ..ui_style import UI_Style
 from ..widgets import create_clickable_label, create_label, create_stated_button
@@ -21,15 +21,6 @@ I18N_Prefix = "app.about"
 
 _ICON_SIZE = 72
 _DIALOG_WIDTH = 470
-
-
-def app_display_name() -> str:
-    """
-    应用显示名：Lite 版为 HachimiDX-Lite，否则为 HachimiDX。
-    """
-    from src.main import REPO_NAME  # 避免循环依赖
-
-    return f"{REPO_NAME}-Lite" if PathManage.is_lite() else REPO_NAME
 
 
 class AboutDialog(QDialog):
@@ -42,9 +33,9 @@ class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        from src.main import AUTHOR, QQ_GROUP, REPO, VERSION  # 避免循环依赖
-
-        self._version = str(VERSION)
+        app_info = AppInfoManage.get()
+        self._version = app_info.version
+        self._display_name = app_info.display_name
 
         self.setWindowTitle(i18n.t(f"{I18N_Prefix}.window_title"))
         self.setModal(True)
@@ -61,7 +52,9 @@ class AboutDialog(QDialog):
 
         layout.addLayout(self._build_header())
         layout.addSpacing(6)
-        layout.addLayout(self._build_info_grid(AUTHOR, REPO, QQ_GROUP))
+        layout.addLayout(
+            self._build_info_grid(app_info.author, app_info.repo, app_info.qq_group)
+        )
         layout.addSpacing(4)
         layout.addLayout(self._build_buttons())
 
@@ -96,7 +89,7 @@ class AboutDialog(QDialog):
         text_column = QVBoxLayout()
         text_column.setSpacing(2)
         text_column.addWidget(
-            create_label(app_display_name(), font_size=20, bold=True, selectable=True)
+            create_label(self._display_name, font_size=20, bold=True, selectable=True)
         )
         text_column.addWidget(
             create_label(

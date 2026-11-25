@@ -11,7 +11,7 @@ from src.core.measure_bpm.edit_config import export_aligned_config
 from src.core.measure_bpm.parse_config import generate_notify_path
 from src.core.schemas.op_result import print_op_result
 from src.core.tools import show_notify_dialog
-from src.services import PathManage, process_manager_api
+from src.services import AppInfoManage, process_manager_api
 
 from ...widgets import (
     create_check_box,
@@ -271,7 +271,7 @@ class MeasureBpmPage(BaseOutputPage):
         )
         self._last_exported_config_path = str(out_path)
         # Lite 版无自动抄谱页面
-        if not PathManage.is_lite():
+        if not AppInfoManage.is_lite():
             self.send_to_auto_rechart_button.show()
         self._set_all_buttons_enabled(True)
 
