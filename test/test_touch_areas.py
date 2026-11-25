@@ -31,7 +31,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from src.core.auto_rechart.touch_area import (  # noqa: E402
+from src.core.auto_rechart.touch_area import (
     get_touch_area_map,
     get_touch_area_polygons,
 )
@@ -234,7 +234,9 @@ def _print_result(name: str, ok: bool, detail: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="触摸区域可视化与校验")
-    parser.add_argument("--canvas-size", type=int, default=800, help="画布边长, 默认 800")
+    parser.add_argument(
+        "--canvas-size", type=int, default=800, help="画布边长, 默认 800"
+    )
     parser.add_argument("--save", type=Path, default=None, help="保存结果图路径")
     parser.add_argument("--no-show", action="store_true", help="不弹出预览窗口")
     parser.add_argument(

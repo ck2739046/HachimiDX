@@ -256,8 +256,7 @@ def _classify_segment(
         return note_geometry_list, None, False
 
     all_positions = [
-        context.touch_area_map.locate(note.cx, note.cy)
-        for note in note_geometry_list
+        context.touch_area_map.locate(note.cx, note.cy) for note in note_geometry_list
     ]
     # 如果开头在A区, 可能是星星尾，return
     if all_positions[0].startswith("A"):
