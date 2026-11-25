@@ -4,6 +4,7 @@ import i18n
 
 from src.core.schemas.op_result import OpResult, err, ok
 
+from .app_info_manage import AppInfoManage
 from .i18n_manage import I18nManage
 from .majdata_sync_server import VideoSyncServer
 from .path_manage import PathManage
@@ -17,7 +18,7 @@ class AllServices:
     _is_post_initialized = False
 
     @classmethod
-    def pre_initialize(cls, is_lite: bool = False) -> OpResult[None]:
+    def pre_initialize(cls) -> OpResult[None]:
         """阶段1: 前初始化（在 QApplication 创建之前调用）"""
 
         if cls._is_pre_initialized:
@@ -27,11 +28,30 @@ class AllServices:
 
         # PathManage
         # 后续其他组件都依赖它提供的路径，因此必须最先初始化
-        result = PathManage.init(is_lite)
+        result = PathManage.init()
         if result.is_ok:
             print("PathManage initialization completed.")
         else:
             return err("Failed to initialize PathManage.", inner=result)
+
+        # AppInfoManage
+        result = AppInfoManage.init()
+        if not result.is_ok:
+            return result
+        app_info = AppInfoManage.get()
+        print(
+            f"AppInfoManage initialization completed: "
+            f"v{app_info.version}-{app_info.edition}."
+        )
+
+        # full 版还要检查模型文件是否存在
+        if not AppInfoManage.is_lite():
+            result = PathManage.validate_source_models()
+            if not result.is_ok:
+                return err(
+                    "Critical Error: Required source model artifact not found",
+                    inner=result,
+                )
 
         # SettingsManage
         result = SettingsManage.init()
@@ -77,6 +97,13 @@ class AllServices:
         if cls._is_post_initialized:
             return ok()
 
+        # 设置进程级应用名（依赖 AppInfoManage）
+        from PyQt6.QtWidgets import QApplication
+
+        app = QApplication.instance()
+        if app is not None:
+            app.setApplicationName(AppInfoManage.display_name())
+
         # pipeline 必须在创建 QApplication 之后初始化
         # 因为内部用到了 QTimer, 依赖于 QApplication 的事件调度器
         result = MediaPipeline.init()
@@ -86,7 +113,7 @@ class AllServices:
             return err("Failed to initialize MediaPipeline.", inner=result)
 
         # Lite 版没有自动抄谱
-        if not PathManage.is_lite():
+        if not AppInfoManage.is_lite():
             from .pipeline.auto_rechart_pipeline import AutoRechartPipeline  # 惰性导入
 
             result = AutoRechartPipeline.init()

@@ -15,15 +15,6 @@ if str(project_root) not in sys.path:
 # 2. app already running
 # 3. initialization error
 
-AUTHOR = "ck2739046"
-REPO_NAME = "HachimiDX"
-QQ_GROUP = "868888361"
-
-VERSION = "1.6.5"
-REPO = f"https://github.com/{AUTHOR}/{REPO_NAME}"
-API_RELEASE_LATEST = (
-    f"https://api.github.com/repos/{AUTHOR}/{REPO_NAME}/releases/latest"
-)
 
 # generate by https://patorjk.com/software/taag using font "Terrace"
 logo = """
@@ -104,7 +95,7 @@ def exception_handler(exctype, value, traceback):
     print(build_str("End of error."))
 
 
-def main(is_lite: bool = False) -> int:
+def main() -> int:
     """程序主入口，返回退出码"""
 
     # 依赖缺失时弹窗引导用户跑安装脚本
@@ -142,7 +133,7 @@ def main(is_lite: bool = False) -> int:
     from src.services import AllServices
 
     # 阶段1: 前初始化, 在创建 QApplication 之前执行
-    result = AllServices.pre_initialize(is_lite)
+    result = AllServices.pre_initialize()
     if not result.is_ok:
         print(build_str("Pre-Initialization Error:"))
         print(print_op_result(result))
@@ -151,7 +142,6 @@ def main(is_lite: bool = False) -> int:
 
     # 创建应用
     app = QApplication(sys.argv)
-    app.setApplicationName("HachimiDX")
     app.aboutToQuit.connect(AllServices.shutdown_all)
     app._single_instance_lock = shared_memory  # 保持引用
 
@@ -172,8 +162,8 @@ def main(is_lite: bool = False) -> int:
     setup_font(app)
 
     # 启动主窗口
-    # 必须等 pre_initialize 初始化 PathManage 后再导入 MainWindow
-    # 因为页面会检查 PathManage.is_lite()
+    # 必须等 pre_initialize 后再导入 MainWindow
+    # 因为页面会检查 AppInfoManage.is_lite()
     from src.app import MainWindow
 
     window = MainWindow()
@@ -185,16 +175,4 @@ def main(is_lite: bool = False) -> int:
 
 
 if __name__ == "__main__":
-    # launcher 传入 --is_lite true|false，如不提供则默认 false
-    is_lite = False
-    if "--is_lite" in sys.argv:
-        arg_index = sys.argv.index("--is_lite") + 1
-        raw_value = sys.argv[arg_index] if arg_index < len(sys.argv) else ""
-        if raw_value not in ("true", "false"):
-            print(
-                f"Invalid --is_lite value: {raw_value!r}, expected 'true' or 'false'."
-            )
-            sys.exit(1)
-        is_lite = raw_value == "true"
-
-    sys.exit(main(is_lite))
+    sys.exit(main())

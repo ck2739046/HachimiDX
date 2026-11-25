@@ -26,9 +26,6 @@ class PathManage:
     所有的路径属性都是 pathlib.Path 对象，而不是字符串。
     """
 
-    # 由 init() 赋值
-    _is_lite: bool = False
-
     # 以下是静态路径，因为不会变，所以设置为常量
 
     # 初始化时必须存在的路径
@@ -265,14 +262,8 @@ class PathManage:
         )
 
     @classmethod
-    def is_lite(cls) -> bool:
-        return cls._is_lite
-
-    @classmethod
-    def init(cls, is_lite: bool = False) -> OpResult[None]:
+    def init(cls) -> OpResult[None]:
         """初始化检查一些必须存在的路径"""
-
-        cls._is_lite = bool(is_lite)
 
         # 检查必须存在的目录
         for dir_path in [
@@ -308,15 +299,6 @@ class PathManage:
                 error_msg = f"Critical Error: Required file not found: {file_path}"
                 return err(error_msg)
 
-        # Lite 版不需要模型
-        if not cls._is_lite:
-            model_result = cls.validate_source_model_paths(cls.get_source_model_paths())
-            if not model_result.is_ok:
-                return err(
-                    "Critical Error: Required source model artifact not found",
-                    inner=model_result,
-                )
-
         # 检查 worker 是否存在
         for file_path in [
             cls.AUTO_RECHART_WORKER_PATH,
@@ -331,6 +313,11 @@ class PathManage:
                 return err(error_msg)
 
         return ok()
+
+    @classmethod
+    def validate_source_models(cls) -> OpResult[None]:
+        """校验 5 个源模型文件；full 版启动时由 AllServices 调用。"""
+        return cls.validate_source_model_paths(cls.get_source_model_paths())
 
     @classmethod
     def validate_source_model_paths(cls, paths: ModelPaths) -> OpResult[None]:
