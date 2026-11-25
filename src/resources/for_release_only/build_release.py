@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -9,12 +10,18 @@ root = Path(__file__).parents[3].resolve()
 if root not in sys.path:
     sys.path.insert(0, str(root))
 
-from src.services import PathManage
+from src.services import AppInfoManage, PathManage
 
 FOR_RELEASE_ONLY_DIR = PathManage.RESOURCES_DIR / "for_release_only"
 
 
 def main():
+
+    # 构建前校验一下 version.json
+    version_check_result = AppInfoManage.load(PathManage.VERSION_JSON_PATH)
+    if not version_check_result.is_ok:
+        print(f"\nversion.json validation failed:\n{version_check_result.error_msg}\n")
+        sys.exit(1)
 
     for variant in VARIANTS:
         set_variant(variant)
@@ -26,22 +33,20 @@ def main():
 # 每次运行会构建出这两个版本
 # fmt: off
 VARIANTS = (
-    {"dir_name": "HachimiDX", "LAUNCHER_exe_name": "HachimiDX.exe", "is_lite": False},
-    {"dir_name": "HachimiDX-Lite", "LAUNCHER_exe_name": "HachimiDX-Lite.exe", "is_lite": True},
+    {"dir_name": "HachimiDX", "is_lite": False},
+    {"dir_name": "HachimiDX-Lite", "is_lite": True},
 )
 # fmt: on
 
 # 由 set_variant() 设置
 RELEASE_DIR = None
 IS_LITE = None
-LAUNCHER_EXE_NAME = None
 
 
 def set_variant(variant: dict) -> None:
-    global RELEASE_DIR, IS_LITE, LAUNCHER_EXE_NAME
+    global RELEASE_DIR, IS_LITE
     RELEASE_DIR = PathManage.ROOT_DIR / variant["dir_name"]
     IS_LITE = variant["is_lite"]
-    LAUNCHER_EXE_NAME = variant["LAUNCHER_exe_name"]
 
 
 def build_release() -> None:
@@ -61,9 +66,24 @@ def build_release() -> None:
         dest_file.parent.mkdir(parents=True, exist_ok=True)
         dest_file.write_bytes(src_file.read_bytes())
 
+    write_version_json()
     copy_app_resources()
     copy_root()
     print(f"\n{RELEASE_DIR.name} build completed.")
+
+
+def write_version_json() -> None:
+    """把仓库的 src/version.json 复制到发布目录，并写入当前版本的 edition"""
+    data = json.loads(PathManage.VERSION_JSON_PATH.read_text(encoding="utf-8"))
+    data["edition"] = "lite" if IS_LITE else "full"
+
+    target = RELEASE_DIR / "src" / "version.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+        newline="",
+    )
 
 
 def copy_app_resources():
@@ -127,23 +147,14 @@ def copy_app_resources():
     copy_to_release(bpm_measurer_dir, bpm_measurer_target_path)
 
     # 复制 launcher
-    launcher = FOR_RELEASE_ONLY_DIR / "launcher" / LAUNCHER_EXE_NAME
-    copy_to_release(launcher, RELEASE_DIR / LAUNCHER_EXE_NAME)
+    launcher = FOR_RELEASE_ONLY_DIR / "launcher" / "HachimiDX.exe"
+    copy_to_release(launcher, RELEASE_DIR / "HachimiDX.exe")
 
 
 def copy_root():
 
     # /install
     copy_to_release(PathManage.ROOT_DIR / "install")
-
-    # install.bat
-    install_bat = RELEASE_DIR / "install" / "install.bat"
-    install_lite_bat = RELEASE_DIR / "install" / "install_lite.bat"
-    if IS_LITE:
-        install_bat.unlink(missing_ok=True)
-        install_lite_bat.replace(install_bat)
-    else:
-        install_lite_bat.unlink(missing_ok=True)
 
     # license
     copy_to_release(PathManage.ROOT_DIR / "LICENSE")
@@ -170,6 +181,7 @@ def copy_readme():
 
 
 def extract_with_bandizip(archive_path: Path, extract_path: Path, mode: str):
+    """需要预先安装 bandizip 且在 PATH 中可用"""
     # Bandizip 智能解压到此处
     if mode == "dir":
         # 因为会在目标文件夹内新建一个压缩包同名文件夹，所以解压地址要使用 extract_path.parent
