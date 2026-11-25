@@ -37,9 +37,9 @@ class PathManage:
     LOCALES_DIR: Path = RESOURCES_DIR / "locales"
     WORKERS_DIR: Path = ROOT_DIR / "src" / "services" / "workers"
 
-    VERSION_JSON_PATH: Path = ROOT_DIR / "src" / "version.json"
-
     # 资源文件
+
+    VERSION_JSON_PATH: Path = ROOT_DIR / "src" / "version.json"
 
     APP_ICON_PATH: Path = RESOURCES_DIR / "icon.ico"
     CLICK_TEMPLATE_PATH: Path = RESOURCES_DIR / "click_template.wav"
@@ -268,7 +268,6 @@ class PathManage:
         # 检查必须存在的目录
         for dir_path in [
             cls.RESOURCES_DIR,
-            cls.MODELS_DIR,
             cls.LOCALES_DIR,
             cls.WORKERS_DIR,
             cls.DATA_DIR,
