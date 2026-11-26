@@ -346,19 +346,23 @@ def _choose_tensorrt_config(
     print(T.choose_backend.trt_gpu_menu_title)
     print()
     for index, gpu in enumerate(candidates):
-        print(
-            T.choose_backend.trt_gpu_option.format(
-                index=index,
-                gpu_name=gpu.gpu_name,
-                vram=_format_vram(gpu.vram_mib),
-                compute_cap=_format_compute_cap(gpu.compute_capability),
-                driver=_format_driver(gpu.driver_version),
-            )
+        line = T.choose_backend.trt_gpu_option.format(
+            index=index,
+            gpu_name=gpu.gpu_name,
+            vram=_format_vram(gpu.vram_mib),
+            compute_cap=_format_compute_cap(gpu.compute_capability),
+            driver=_format_driver(gpu.driver_version),
         )
+        if index == 0:
+            line += T.choose_backend.gpu_default_suffix
+        print(line)
     print(T.choose_backend.exit_option)
 
     while True:
         content = ask(hint(T.input_hint))
+        if content == "":
+            print(note_on_hint(yellow(T.input_hint), T.choose_backend.gpu_defaulting))
+            return ok(candidates[0].config)
         if content == "6":
             sys.exit(0)
         try:
@@ -397,19 +401,23 @@ def _choose_onnx_cuda_config(
     print(T.choose_backend.onnx_cuda_gpu_menu_title)
     print()
     for index, gpu in enumerate(candidates):
-        print(
-            T.choose_backend.onnx_cuda_gpu_option.format(
-                index=index,
-                gpu_name=gpu.gpu_name,
-                vram=_format_vram(gpu.vram_mib),
-                compute_cap=_format_compute_cap(gpu.compute_capability),
-                driver=_format_driver(gpu.driver_version),
-            )
+        line = T.choose_backend.onnx_cuda_gpu_option.format(
+            index=index,
+            gpu_name=gpu.gpu_name,
+            vram=_format_vram(gpu.vram_mib),
+            compute_cap=_format_compute_cap(gpu.compute_capability),
+            driver=_format_driver(gpu.driver_version),
         )
+        if index == 0:
+            line += T.choose_backend.gpu_default_suffix
+        print(line)
     print(T.choose_backend.exit_option)
 
     while True:
         content = ask(hint(T.input_hint))
+        if content == "":
+            print(note_on_hint(yellow(T.input_hint), T.choose_backend.gpu_defaulting))
+            return ok(candidates[0].config)
         if content == "6":
             sys.exit(0)
         try:

@@ -1,7 +1,7 @@
 from types import SimpleNamespace as SN
 
 # 输入提示行前缀
-input_hint = "请选择 -> "
+input_hint = "按回车选择默认项\n\n请选择 -> "
 
 
 ask_language = SN(
@@ -16,7 +16,7 @@ Please select your language:
 2. 英语
 3. 退出
 """,
-    input_hint="Please select / 请选择 -> ",
+    input_hint="Press Enter to select the default option / 按回车选择默认项\n\nPlease select / 请选择 -> ",
     defaulting="默认选择简体中文。",
 )
 
@@ -145,6 +145,8 @@ choose_backend = SN(
     trt_selection_failed="TensorRT 显卡配置选择失败。",
     trt_gpu_menu_title="检测到多张配置不同的可用 NVIDIA 显卡，请选择显卡：",
     trt_gpu_option="{index}. {gpu_name}，显存 {vram} GB，SM {compute_cap}，驱动 {driver}",
+    gpu_default_suffix=" (默认)",
+    gpu_defaulting="默认选择第一张显卡。",
     onnx_cuda_not_available="没有可用于 ONNX CUDA 的 NVIDIA 显卡。",
     onnx_cuda_selection_failed="ONNX CUDA 显卡配置选择失败。",
     onnx_cuda_gpu_menu_title="检测到多张配置不同的可用 NVIDIA 显卡，请选择 ONNX CUDA 使用的安装配置：",
