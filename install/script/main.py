@@ -22,6 +22,7 @@ from .detect_onnx_cuda import onnx_cuda_config
 from .detect_trt import tensorrt_config
 from .download_legacy_trt import install_legacy_tensorrt, remove_legacy_tensorrt_runtime
 from .op_result import OpResult, err, ok, print_op_result
+from .receipt import write_receipt
 
 ROOT = Path(__file__).resolve().parents[2]  # 往上三级目录
 
@@ -33,6 +34,7 @@ TEST_H264_PATH = ROOT / "src" / "resources" / "test_h264.mp4"
 
 # 在 ask_language() 中赋值
 T = en_us
+SELECTED_LANGUAGE = "en_US"
 
 # 在 install.ask_pypi_mirror() 中赋值
 USE_PyPI_Mirror = False
@@ -76,27 +78,6 @@ LITE_ONLY_DEPENDENCIES = [
 ]
 
 
-def read_edition() -> OpResult[str]:
-    """从 src/version.json 读取 edition（full / lite）。"""
-    if not VERSION_FILE_PATH.is_file():
-        return err(f"Version file not found: {VERSION_FILE_PATH}")
-
-    try:
-        data = json.loads(VERSION_FILE_PATH.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
-        return err(f"Failed to read version file: {VERSION_FILE_PATH}", error_raw=e)
-
-    if not isinstance(data, dict):
-        return err(f"Version file root must be a JSON object: {VERSION_FILE_PATH}")
-
-    edition = data.get("edition")
-    if not isinstance(edition, str) or edition.strip().lower() not in ("full", "lite"):
-        return err(
-            f"Version file field 'edition' must be 'full' or 'lite', got: {edition!r}"
-        )
-    return ok(edition.strip().lower())
-
-
 def main():
 
     # 日志位置由 install.bat 以参数传入
@@ -104,8 +85,6 @@ def main():
         raise RuntimeError(
             "Lack of installation log path parameter.\n缺少安装日志路径参数。"
         )
-
-    global IS_LITE
 
     # 必须在任何输出之前接手控制台，日志靠跟随屏幕缓冲区产生
     console_journal.start(Path(sys.argv[1]))
@@ -128,12 +107,14 @@ def main():
 
     try:
         # ask language
-        global T
+        global T, SELECTED_LANGUAGE
         language = ask(en_us.ask_language.prompt + hint(en_us.ask_language.input_hint))
         if language == "1":
             T = zh_cn
+            SELECTED_LANGUAGE = "zh_CN"
         elif language == "2":
             T = en_us
+            SELECTED_LANGUAGE = "en_US"
         elif language == "3":
             sys.exit(0)
         else:
@@ -143,11 +124,15 @@ def main():
                 )
             )
             T = zh_cn
+            SELECTED_LANGUAGE = "zh_CN"
 
+        # read edition from src/version.json
         edition_result = read_edition()
         if not edition_result.is_ok:
+            print()
             print(red(print_op_result(edition_result)))
             sys.exit(1)
+        global IS_LITE
         IS_LITE = edition_result.value == "lite"
 
         # ask whether to use PyPI mirror
@@ -275,6 +260,13 @@ def install_lite() -> OpResult[None]:
     # 测视频编码器
     ffmpeg_encoder = detect_ffmpeg_encoder()
 
+    # 写入 receipt
+    write_install_receipt(
+        language=SELECTED_LANGUAGE,
+        backend=None,  # lite 版没有推理后端
+        ffmpeg_encoder=ffmpeg_encoder,
+    )
+
     # 结束
     print("\n-----\n")
     print(green(T.install.done))
@@ -350,6 +342,13 @@ def install(is_reinstall: bool = False) -> OpResult[None]:
 
     # 如果是重新安装, 不检测 ffmpeg_encoder
     ffmpeg_encoder = None if is_reinstall else detect_ffmpeg_encoder()
+
+    # 写入 receipt
+    write_install_receipt(
+        language=None if is_reinstall else SELECTED_LANGUAGE,
+        backend=MODEL_BACKEND_DISPLAY_NAMES.get(backend, backend),
+        ffmpeg_encoder=ffmpeg_encoder,
+    )
 
     # 结束
     print("\n-----\n")
@@ -586,6 +585,27 @@ def modify_ultralytics_for_dml(recover: bool = False) -> OpResult[None]:
     return ok()
 
 
+def read_edition() -> OpResult[str]:
+
+    if not VERSION_FILE_PATH.is_file():
+        return err(f"Version file not found: {VERSION_FILE_PATH}")
+
+    try:
+        data = json.loads(VERSION_FILE_PATH.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        return err(f"Failed to read version file: {VERSION_FILE_PATH}", error_raw=e)
+
+    if not isinstance(data, dict):
+        return err(f"Version file root must be a JSON object: {VERSION_FILE_PATH}")
+
+    edition = data.get("edition")
+    if not isinstance(edition, str) or edition.strip().lower() not in ("full", "lite"):
+        return err(
+            f"Version file field 'edition' must be 'full' or 'lite', got: {edition!r}"
+        )
+    return ok(edition.strip().lower())
+
+
 def detect_ffmpeg_encoder() -> str | None:
 
     print("\n-----\n")
@@ -616,6 +636,24 @@ def detect_ffmpeg_encoder() -> str | None:
     print("\n-----\n")
     print(green(T.ffmpeg_encoder.success.format(encoder=encoder)))
     return encoder
+
+
+def write_install_receipt(
+    language: str | None,
+    backend: str | None,
+    ffmpeg_encoder: str | None,
+) -> None:
+
+    result = write_receipt(
+        ROOT,
+        language=language,
+        backend=backend,
+        ffmpeg_encoder=ffmpeg_encoder,
+    )
+    if not result.is_ok:
+        reason = print_op_result(result)
+        print()
+        print(yellow(T.receipt.write_failed.format(reason=reason)))
 
 
 def print_model_backend_reminder(backend: str, is_reinstall: bool) -> None:

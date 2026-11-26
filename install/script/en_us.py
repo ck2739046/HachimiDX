@@ -65,6 +65,11 @@ ffmpeg_encoder = SN(
 )
 
 
+receipt = SN(
+    write_failed="Warning: Failed to write install receipt: {reason}",
+)
+
+
 model_backend_reminder = SN(
     title="IMPORTANT: the model backend still needs to be set up in the application!",
     step1='1. After HachimiDX opens, go to the "Settings" page.',

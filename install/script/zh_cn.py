@@ -65,6 +65,11 @@ ffmpeg_encoder = SN(
 )
 
 
+receipt = SN(
+    write_failed="警告：安装信息写入失败：{reason}",
+)
+
+
 model_backend_reminder = SN(
     title="重要：还需要在应用内设置模型后端！",
     step1="1. 打开 HachimiDX 后，进入「应用设置」页面。",
