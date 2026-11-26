@@ -17,7 +17,7 @@ from .color import (
     red,
     yellow,
 )
-from .console_input import ask
+from .console_input import choose_language
 from .detect_onnx_cuda import onnx_cuda_config
 from .detect_trt import tensorrt_config
 from .download_legacy_trt import install_legacy_tensorrt, remove_legacy_tensorrt_runtime
@@ -32,7 +32,7 @@ VERSION_FILE_PATH = ROOT / "src" / "version.json"
 FFMPEG_EXE_PATH = ROOT / "src" / "resources" / "ffmpeg" / "bin" / "ffmpeg.exe"
 TEST_H264_PATH = ROOT / "src" / "resources" / "test_h264.mp4"
 
-# 在 ask_language() 中赋值
+# 在 choose_language() 选择后赋值
 T = en_us
 SELECTED_LANGUAGE = "en_US"
 
@@ -106,25 +106,17 @@ def main():
     print(cyan(title))
 
     try:
-        # ask language
+        # ask language（此时 T 尚未确定，用中英并列菜单）
         global T, SELECTED_LANGUAGE
-        language = ask(en_us.ask_language.prompt + hint(en_us.ask_language.input_hint))
-        if language == "1":
+        language = choose_language(en_us, zh_cn)
+        if language == -1:
+            sys.exit(0)
+        if language == 0:
             T = zh_cn
             SELECTED_LANGUAGE = "zh_CN"
-        elif language == "2":
+        else:
             T = en_us
             SELECTED_LANGUAGE = "en_US"
-        elif language == "3":
-            sys.exit(0)
-        else:
-            print(
-                note_on_hint(
-                    yellow(en_us.ask_language.input_hint), zh_cn.ask_language.defaulting
-                )
-            )
-            T = zh_cn
-            SELECTED_LANGUAGE = "zh_CN"
 
         # read edition from src/version.json
         edition_result = read_edition()

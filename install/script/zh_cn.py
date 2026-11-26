@@ -15,19 +15,13 @@ choice = SN(
 
 
 ask_language = SN(
-    prompt="""
-Please select your language:
-1. Simplified Chinese (Default)
-2. English
-3. Exit
-
-请选择语言：
-1. 简体中文 (默认)
-2. 英语
-3. 退出
-""",
-    input_hint="Press Enter to select the default option / 按回车选择默认项\n\nPlease select / 请选择 -> ",
-    defaulting="默认选择简体中文。",
+    pre_text="请选择语言：",
+    options=["简体中文", "英语"],
+    exit="退出",
+    default_marker=" (默认)",
+    default_hint="按回车选择默认项",
+    input_hint="请输入",
+    invalid="输入无效，请重新输入。",
 )
 
 
