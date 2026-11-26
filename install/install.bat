@@ -6,7 +6,10 @@ cd /d "%~dp0"
 set "LOG_PATH=..\data\logs\install_log.txt"
 for %%I in ("%~dp0%LOG_PATH%") do set "LOG_PATH=%%~fI"
 
-"..\python\python.exe" -u -m script.main "%LOG_PATH%"
+:: 可选操作参数 (仅 FULL 生效)
+::   install    直接全新安装
+::   reinstall  直接重新安装推理后端
+"..\python\python.exe" -u -m script.main "%LOG_PATH%" %*
 set "EXIT_CODE=%errorlevel%"
 
 :: 若用户选择立即打开 HachimiDX（特殊返回码 273），安装窗口自动关闭

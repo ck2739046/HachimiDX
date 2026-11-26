@@ -43,6 +43,11 @@ EXIT_LAUNCH_HACHIMIDX = 273
 # 由 read_edition() 根据 src/version.json 赋值
 IS_LITE = False
 
+# 可选操作参数 (仅 FULL 生效)
+# 提供后跳过主菜单，直接进入对应操作
+ACTION_INSTALL = "install"
+ACTION_REINSTALL_BACKEND = "reinstall"
+
 # 后端 key -> 与 GUI 设置页「模型后端」下拉框一致
 MODEL_BACKEND_DISPLAY_NAMES = {
     "trt": "TensorRT",
@@ -143,32 +148,33 @@ def main():
             print()
             print(yellow(T.common.pip_wheel_upgrade_failed))
 
-        # main menu
         if IS_LITE:
             # Lite 版无其他选项，直接进入安装
-            result = install_lite()
-            if not result.is_ok:
-                print(red(print_op_result(result)))
-                sys.exit(1)
+            final_result = install_lite()
         else:
-            # 完整版有安装、重装后端、退出选项
-            choice = choose(
-                T=T,
-                options=T.main_menu.options,
-                default_index=0,
-                pre_text=T.main_menu.pre_text,
-            )
-            if choice == -1:
-                sys.exit(0)
+            # 可选命令行参数：install / reinstall
+            action = sys.argv[2] if len(sys.argv) >= 3 else None
+            if action not in (ACTION_INSTALL, ACTION_REINSTALL_BACKEND):
+                # 参数缺省或无效时，显示主菜单
+                choice = choose(
+                    T=T,
+                    options=T.main_menu.options,
+                    default_index=0,
+                    pre_text=T.main_menu.pre_text,
+                )
+                if choice == -1:
+                    sys.exit(0)
+                action = ACTION_INSTALL if choice == 0 else ACTION_REINSTALL_BACKEND
 
-            if choice == 0:
-                result = install()
+            # 执行操作
+            if action == ACTION_INSTALL:
+                final_result = install()
             else:
-                result = reinstall_backend()
+                final_result = reinstall_backend()
 
-            if not result.is_ok:
-                print(red(print_op_result(result)))
-                sys.exit(1)
+        if not final_result.is_ok:
+            print(red(print_op_result(final_result)))
+            sys.exit(1)
 
     except KeyboardInterrupt:
         print("\n" + yellow(T.common.interrupted))
