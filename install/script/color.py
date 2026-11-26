@@ -6,18 +6,6 @@ ANSI 彩色文本辅助。
 
 import unicodedata
 
-__all__ = [
-    "cyan",
-    "get_separator",
-    "green",
-    "hint",
-    "note_on_hint",
-    "red",
-    "reverse",
-    "yellow",
-]
-
-
 # 这些不是公共变量
 
 RESET = "\x1b[0m"
@@ -52,11 +40,6 @@ def cyan(s: str) -> str:
 def reverse(s: str) -> str:
     """反显：背景是颜色，文字镂空"""
     return f"{REVERSE}{s}{RESET}"
-
-
-def hint(s: str) -> str:
-    """提示：表示需要用户输入，前面补一个空行与正文分隔"""
-    return "\n" + yellow(s)
 
 
 def note_on_hint(hint_colored: str, note: str) -> str:

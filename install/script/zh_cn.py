@@ -4,6 +4,16 @@ from types import SimpleNamespace as SN
 input_hint = "按回车选择默认项\n\n请选择 -> "
 
 
+choice = SN(
+    exit="退出",
+    default_marker=" (默认)",
+    default_hint="按回车选择默认项",
+    input_hint="请输入 -> ",
+    invalid="输入无效，请重新输入。",
+    defaulting="默认选择「{default}」。",
+)
+
+
 ask_language = SN(
     prompt="""
 Please select your language:
