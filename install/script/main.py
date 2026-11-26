@@ -119,7 +119,7 @@ def main():
         # read edition from src/version.json
         edition_result = read_edition()
         if not edition_result.is_ok:
-            print()
+            print("\n-----\n")
             print(red(print_op_result(edition_result)))
             sys.exit(1)
         global IS_LITE
@@ -130,7 +130,7 @@ def main():
 
         # 预先更新 pip 与 wheel 确保安装流程稳定
         # fmt: off
-        general_pip_install(
+        pip_wheel_ok = general_pip_install(
             "pip & wheel",
             [
                 sys.executable, "-m", "pip", "install",
@@ -139,6 +139,9 @@ def main():
             ],
         )
         # fmt: on
+        if not pip_wheel_ok:
+            print()
+            print(yellow(T.common.pip_wheel_upgrade_failed))
 
         # main menu
         if IS_LITE:
@@ -168,7 +171,7 @@ def main():
                 sys.exit(1)
 
     except KeyboardInterrupt:
-        print("\n" + yellow("KeyboardInterrupt detected, exiting..."))
+        print("\n" + yellow(T.common.interrupted))
         sys.exit(1)
     except Exception as e:
         result = err("Unexpected error in main()", error_raw=e)
@@ -184,12 +187,12 @@ def reinstall_backend() -> OpResult[None]:
     choice = choose(
         T=T,
         options=T.reinstall_backend.options,
-        default_index=0,
+        default_index=1,
         pre_text=T.reinstall_backend.pre_text,
     )
     if choice == -1:
         sys.exit(0)
-    if choice == 0:
+    if choice == 1:
         print(T.reinstall_backend.abort)
         return ok()
 
@@ -197,12 +200,14 @@ def reinstall_backend() -> OpResult[None]:
     result = modify_ultralytics_for_dml(recover=True)
     if not result.is_ok:
         print("\n-----\n")
-        print(yellow("Warning: Failed to recover Ultralytics."))
+        print(yellow(T.common.recover_ultralytics_failed))
         print()
         print(print_op_result(result))
 
     # 2. 删除相关库
-    print(f"\n-----\n\n{cyan(T.reinstall_backend.start_uninstall)}\n")
+    print("\n-----\n")
+    print(cyan(T.reinstall_backend.start_uninstall))
+    print("\n-----\n")
     # fmt: off
     cmd = [
         sys.executable, "-m", "pip", "uninstall", "-y",
@@ -276,7 +281,7 @@ def install_lite() -> OpResult[None]:
 def install(is_reinstall: bool = False) -> OpResult[None]:
 
     print("\n-----\n")
-    print(cyan(T.install.start))
+    print(cyan(T.install.start_reinstall if is_reinstall else T.install.start))
 
     # 检测并选择后端
     result = choose_backend(T)
@@ -348,7 +353,7 @@ def install(is_reinstall: bool = False) -> OpResult[None]:
 
     # 结束
     print("\n-----\n")
-    print(green(T.install.done))
+    print(green(T.install.done_reinstall if is_reinstall else T.install.done))
 
     # 提示用户去应用内完成模型后端配置
     print_model_backend_reminder(backend, is_reinstall)
@@ -522,7 +527,7 @@ def install_tensorrt(config: tensorrt_config) -> bool:
         try:
             shutil.rmtree(tmp_dir)
         except Exception as e:
-            print(red(f"Error deleting TensorRT temporary directory {tmp_dir}\n{e}"))
+            print(yellow(T.common.cleanup_failed.format(path=tmp_dir, error=e)))
 
     return True
 
@@ -649,7 +654,7 @@ def write_install_receipt(
         ffmpeg_encoder=ffmpeg_encoder,
     )
     if not result.is_ok:
-        reason = print_op_result(result)
+        reason = "\n" + print_op_result(result)
         print()
         print(yellow(T.receipt.write_failed.format(reason=reason)))
 

@@ -71,8 +71,10 @@ class ConsoleJournal:
         """接管控制台并开始跟屏；必须在任何输出之前调用。"""
         if not self._attach():
             raise RuntimeError(
-                "安装日志需要真实控制台才能记录，请不要重定向输出"
-                "（直接运行 install.bat 或 install\\install.bat）。"
+                "只有真实控制台才能正确生成安装日志，"
+                "请不要重定向输出。\n"
+                "Only a real console can generate the installation log correctly, "
+                "please do not redirect output."
             )
 
         self._log_path.parent.mkdir(parents=True, exist_ok=True)

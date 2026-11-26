@@ -10,6 +10,14 @@ choice = SN(
 )
 
 
+common = SN(
+    interrupted="Interrupted. Exiting...",
+    recover_ultralytics_failed="Warning: Failed to restore Ultralytics. Continuing...",
+    cleanup_failed="Warning: Failed to remove {path}: {error}",
+    pip_wheel_upgrade_failed="Warning: Failed to upgrade pip & wheel; continuing installation...",
+)
+
+
 ask_language = SN(
     pre_text="Please select your language:",
     options=["Simplified Chinese", "English"],
@@ -32,7 +40,7 @@ reinstall_backend = SN(
 The installed inference backend will be removed and reinstalled.
 Continue?
 """,
-    options=["No", "Yes"],
+    options=["Yes", "No"],
     abort="Canceled. No changes were made.",
     start_uninstall="Uninstalling the current inference backend...",
     uninstall_done="Backend uninstalled.",
@@ -41,10 +49,9 @@ Continue?
 
 install = SN(
     start="Starting HachimiDX installation...",
-    detect_trt_failed="TensorRT is unavailable.",
-    detect_dml_failed="ONNX DML is unavailable.",
-    detect_ncnn_failed="NCNN is unavailable.",
+    start_reinstall="Reinstalling inference backend...",
     done="HachimiDX installation completed.",
+    done_reinstall="Inference backend reinstalled.",
 )
 
 
@@ -56,20 +63,20 @@ ffmpeg_encoder = SN(
 
 
 receipt = SN(
-    write_failed="Warning: Failed to write install receipt: {reason}",
+    write_failed="Warning: Failed to save installation info: {reason}",
 )
 
 
 model_backend_reminder = SN(
-    title="IMPORTANT: the model backend still needs to be set up in the application!",
-    step1='1. After HachimiDX opens, go to the "Settings" page.',
-    step2='2. In "Model Inference", set "Model Backend" to "{backend}".',
-    step2_again='2. In "Model Inference", set "Model Backend" to "{backend}" AGAIN.',
-    step3='3. Click the "Check" button.',
-    step4='4. Click "Convert Model" if it appears, then wait for it to finish.',
-    step4_again='4. Click "Convert Model" AGAIN, then wait for it to finish.',
-    step5='5. Click the "Save" button at the very bottom of the page.',
-    footnote="Model inference will not work until the steps above are done!",
+    title="IMPORTANT: Set up the model backend in the app!",
+    step1='1. Open HachimiDX and go to the "Settings" page.',
+    step2='2. Under "Model Inference", set "Model Backend" to "{backend}".',
+    step2_again='2. Under "Model Inference", set "Model Backend" to "{backend}" again.',
+    step3='3. Click "Check".',
+    step4='4. If "Convert Model" appears, click it and wait for it to finish.',
+    step4_again='4. If "Convert Model" appears again, click it and wait for it to finish.',
+    step5='5. Click "Save" at the bottom of the page.',
+    footnote="Model inference will not work until these steps are complete.",
 )
 
 
@@ -138,10 +145,10 @@ pip_install = SN(
         "pytorch_official": "Official PyTorch",
     },
     start="Installing {package_name}...",
-    success="{package_name} installation completed.",
-    error="An error occurred while installing {package_name}: {e}",
-    mirror_switching='Mirror "{old}" failed, switching to mirror "{new}" and retrying...',
-    mirror_exhausted="All mirrors failed to install {package_name}.",
+    success="{package_name} installed.",
+    error="Failed to install {package_name}: {e}",
+    mirror_switching='Mirror "{old}" failed; trying "{new}"...',
+    mirror_exhausted="All mirrors failed; {package_name} was not installed.",
 )
 
 
@@ -205,6 +212,6 @@ detect_dml = SN(
 
 
 modify_ultralytics_for_dml = SN(
-    file_not_exist="Target file {file} does not exist.",
-    modify_failed="An error occurred while replacing files: {e}",
+    file_not_exist="Target file not found: {file}",
+    modify_failed="Failed to replace files: {e}",
 )

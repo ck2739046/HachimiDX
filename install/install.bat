@@ -17,5 +17,5 @@ if not "%EXIT_CODE%"=="0" (
     echo.
     echo Installation failed ^(exit code %EXIT_CODE%^). Log has been saved to: %LOG_PATH%
 )
-
+echo.
 pause

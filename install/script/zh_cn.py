@@ -10,6 +10,14 @@ choice = SN(
 )
 
 
+common = SN(
+    interrupted="已中断，正在退出...",
+    recover_ultralytics_failed="警告：恢复 Ultralytics 失败，将继续安装。",
+    cleanup_failed="警告：删除 {path} 失败：{error}",
+    pip_wheel_upgrade_failed="警告：pip & wheel 升级失败，将继续安装...",
+)
+
+
 ask_language = SN(
     pre_text="请选择语言：",
     options=["简体中文", "英语"],
@@ -34,7 +42,7 @@ reinstall_backend = SN(
 即将卸载并重新安装当前推理后端。
 是否继续？
 """,
-    options=["否", "是"],
+    options=["是", "否"],
     abort="已取消，未做任何更改。",
     start_uninstall="正在卸载当前推理后端...",
     uninstall_done="推理后端已卸载。",
@@ -43,10 +51,9 @@ reinstall_backend = SN(
 
 install = SN(
     start="开始安装 HachimiDX...",
-    detect_trt_failed="检测到 TensorRT 不可用。",
-    detect_dml_failed="检测到 ONNX DML 不可用。",
-    detect_ncnn_failed="检测到 NCNN 不可用。",
+    start_reinstall="正在重新安装推理后端...",
     done="HachimiDX 安装完成。",
+    done_reinstall="推理后端重新安装完成。",
 )
 
 
@@ -58,20 +65,20 @@ ffmpeg_encoder = SN(
 
 
 receipt = SN(
-    write_failed="警告：安装信息写入失败：{reason}",
+    write_failed="警告：安装信息保存失败：{reason}",
 )
 
 
 model_backend_reminder = SN(
-    title="重要：还需要在应用内设置模型后端！",
-    step1="1. 打开 HachimiDX 后，进入「应用设置」页面。",
-    step2="2. 在「模型推理」分区中，把「模型后端」选择为「{backend}」。",
-    step2_again="2. 在「模型推理」分区中，「重新」把「模型后端」选择为「{backend}」。",
-    step3="3. 点击「检测」按钮。",
-    step4="4. 如果出现「转换模型」按钮，点击它并等待转换完成。",
-    step4_again="4. 如果出现「转换模型」按钮，「重新」点击它并重新等待转换完成。",
-    step5="5. 点击页面最底部的「保存」按钮。",
-    footnote="未完成以上步骤前，模型推理功能无法正常使用！",
+    title="重要：请在应用内设置模型后端！",
+    step1="1. 打开 HachimiDX，进入「应用设置」页面。",
+    step2="2. 在「模型推理」分区中，把「模型后端」设置为「{backend}」。",
+    step2_again="2. 在「模型推理」分区中，再次把「模型后端」设置为「{backend}」。",
+    step3="3. 点击「检测」。",
+    step4="4. 如果出现「转换模型」，点击并等待完成。",
+    step4_again="4. 如果再次出现「转换模型」，点击并等待完成。",
+    step5="5. 点击页面底部的「保存」。",
+    footnote="完成以上步骤前，模型推理功能无法使用。",
 )
 
 
@@ -141,9 +148,9 @@ pip_install = SN(
     },
     start="正在安装 {package_name}...",
     success="{package_name} 安装完成。",
-    error="安装 {package_name} 时发生错误: {e}",
-    mirror_switching="镜像「{old}」安装失败，正在切换到镜像「{new}」重试...",
-    mirror_exhausted="所有镜像均无法安装 {package_name}。",
+    error="安装 {package_name} 失败：{e}",
+    mirror_switching="镜像「{old}」失败，正在改用「{new}」重试...",
+    mirror_exhausted="所有镜像均失败，{package_name} 未安装。",
 )
 
 
@@ -207,6 +214,6 @@ detect_dml = SN(
 
 
 modify_ultralytics_for_dml = SN(
-    file_not_exist="目标文件 {file} 不存在。",
-    modify_failed="替换文件时发生错误: {e}",
+    file_not_exist="目标文件不存在：{file}",
+    modify_failed="替换文件失败：{e}",
 )
