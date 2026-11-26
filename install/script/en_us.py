@@ -1,9 +1,5 @@
 from types import SimpleNamespace as SN
 
-# 输入提示行前缀
-input_hint = "Press Enter to select the default option.\n\nPlease select -> "
-
-
 choice = SN(
     exit="Exit",
     default_marker=" (Default)",
@@ -100,7 +96,6 @@ choose_backend = SN(
     summary_title="Inference backend detection results:",
     available="Available",
     unavailable="Unavailable",
-    unavailable_with_reason="Unavailable: {reason}",
     backend_status="{backend}: {status}",
     backend_reason="  Reason: {reason}",
     gpu_status="  GPU {index}: {gpu_name}{details} -- {status}",
@@ -115,25 +110,18 @@ choose_backend = SN(
     no_gpu_detected="No target GPU was detected.",
     unknown_detection_error="Detection failed.",
     detection_exception="An exception occurred while checking {backend}: {error}",
-    backend_menu_title="Select the inference backend to install:",
-    backend_option="{index}. {backend} [{status}]",
-    backend_recommendation="{backend} is the recommended and default option.",
-    defaulting="Defaulting to the recommended backend.",
-    exit_option="6. Exit",
-    invalid_backend_choice="Invalid input. Please try again.",
-    backend_not_available="That backend is unavailable. Please select an available backend.",
+    backend_pre_text="Select the inference backend to install:",
+    backend_option="{backend}",
+    backend_post_text="Recommended: {backend}",
     backend_selection_failed="Backend selection failed.",
     trt_not_available="No usable NVIDIA GPU was detected.",
     trt_selection_failed="TensorRT GPU configuration selection failed.",
-    trt_gpu_menu_title="Multiple usable NVIDIA GPUs have different configurations. Select a GPU:",
-    trt_gpu_option="{index}. {gpu_name}, VRAM {vram} GB, SM {compute_cap}, driver {driver}",
-    gpu_default_suffix=" (Default)",
-    gpu_defaulting="Defaulting to the first GPU.",
+    trt_gpu_pre_text="The usable NVIDIA GPUs have different configurations. Select a GPU to use:",
+    trt_gpu_option="{gpu_name}, VRAM {vram} GB, compute capability {compute_cap}, driver {driver}",
     onnx_cuda_not_available="No NVIDIA GPU is available for ONNX CUDA.",
     onnx_cuda_selection_failed="ONNX CUDA GPU configuration selection failed.",
-    onnx_cuda_gpu_menu_title="Multiple usable NVIDIA GPUs have different configurations. Select the ONNX CUDA installation configuration:",
-    onnx_cuda_gpu_option="{index}. {gpu_name}, VRAM {vram} GB, SM {compute_cap}, driver {driver}",
-    invalid_gpu_choice="Invalid input. Please try again.",
+    onnx_cuda_gpu_pre_text="The usable NVIDIA GPUs have different configurations. Select an ONNX CUDA configuration:",
+    onnx_cuda_gpu_option="{gpu_name}, VRAM {vram} GB, compute capability {compute_cap}, driver {driver}",
 )
 
 

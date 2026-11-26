@@ -1,9 +1,5 @@
 from types import SimpleNamespace as SN
 
-# 输入提示行前缀
-input_hint = "按回车选择默认项\n\n请选择 -> "
-
-
 choice = SN(
     exit="退出",
     default_marker=" (默认)",
@@ -102,7 +98,6 @@ choose_backend = SN(
     summary_title="推理后端检测结果：",
     available="可用",
     unavailable="不可用",
-    unavailable_with_reason="不可用：{reason}",
     backend_status="{backend}：{status}",
     backend_reason="  原因：{reason}",
     gpu_status="  GPU {index}：{gpu_name}{details} —— {status}",
@@ -117,25 +112,18 @@ choose_backend = SN(
     no_gpu_detected="没有检测到目标 GPU。",
     unknown_detection_error="检测失败。",
     detection_exception="{backend} 检测时发生异常：{error}",
-    backend_menu_title="请选择要安装的推理后端：",
-    backend_option="{index}. {backend} [{status}]",
-    backend_recommendation="推荐安装 {backend}（此为默认选项）",
-    defaulting="默认选择推荐后端。",
-    exit_option="6. 退出",
-    invalid_backend_choice="输入无效，请重新输入。",
-    backend_not_available="该后端不可用，请选择可用后端。",
-    backend_selection_failed="后端选择失败。",
-    trt_not_available="没有可用的 NVIDIA 显卡。",
+    backend_pre_text="请选择要安装的推理后端：",
+    backend_option="{backend}",
+    backend_post_text="推荐安装 {backend}",
+    backend_selection_failed="推理后端选择失败。",
+    trt_not_available="未检测到可用 NVIDIA 显卡。",
     trt_selection_failed="TensorRT 显卡配置选择失败。",
-    trt_gpu_menu_title="检测到多张配置不同的可用 NVIDIA 显卡，请选择显卡：",
-    trt_gpu_option="{index}. {gpu_name}，显存 {vram} GB，SM {compute_cap}，驱动 {driver}",
-    gpu_default_suffix=" (默认)",
-    gpu_defaulting="默认选择第一张显卡。",
+    trt_gpu_pre_text="可用 NVIDIA 显卡的配置不同，请选择要使用的显卡：",
+    trt_gpu_option="{gpu_name}，显存 {vram} GB，计算能力 {compute_cap}，驱动 {driver}",
     onnx_cuda_not_available="没有可用于 ONNX CUDA 的 NVIDIA 显卡。",
     onnx_cuda_selection_failed="ONNX CUDA 显卡配置选择失败。",
-    onnx_cuda_gpu_menu_title="检测到多张配置不同的可用 NVIDIA 显卡，请选择 ONNX CUDA 使用的安装配置：",
-    onnx_cuda_gpu_option="{index}. {gpu_name}，显存 {vram} GB，SM {compute_cap}，驱动 {driver}",
-    invalid_gpu_choice="输入无效，请重新输入。",
+    onnx_cuda_gpu_pre_text="可用 NVIDIA 显卡的配置不同，请选择 ONNX CUDA 安装配置：",
+    onnx_cuda_gpu_option="{gpu_name}，显存 {vram} GB，计算能力 {compute_cap}，驱动 {driver}",
 )
 
 

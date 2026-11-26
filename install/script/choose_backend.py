@@ -3,8 +3,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from typing import Any
 
-from .color import cyan, hint, note_on_hint, red, yellow
-from .console_input import ask
+from .color import cyan
+from .console_input import choose
 from .detect_ncnn import detect_ncnn_availability
 from .detect_nvidia import get_nvidia_gpu_info
 from .detect_onnx_cuda import (
@@ -87,7 +87,7 @@ def choose_backend(T) -> OpResult[BackendChoice]:
         reasons,
     )
 
-    backend_result = _ask_backend(T, availability, reasons)
+    backend_result = _ask_backend(T, availability)
     if not backend_result.is_ok:
         return backend_result
 
@@ -260,7 +260,6 @@ def _format_driver(driver_version: tuple[int, int]) -> str:
 def _ask_backend(
     T,
     availability: dict[str, bool],
-    reasons: dict[str, str | None],
 ) -> OpResult[str]:
     backend_order = ["trt", "onnx_cuda", "onnx_dml", "ncnn", "onnx_cpu"]
     labels = {
@@ -270,55 +269,28 @@ def _ask_backend(
         "ncnn": T.choose_backend.ncnn_backend,
         "onnx_cpu": T.choose_backend.onnx_cpu_backend,
     }
-    default_backend = next(
-        backend for backend in backend_order if availability[backend]
+    # 不可用的后端只在检测摘要里展示，不进入选择菜单
+    selectable = [backend for backend in backend_order if availability[backend]]
+    default_backend = selectable[0]
+
+    options = [
+        T.choose_backend.backend_option.format(backend=labels[backend])
+        for backend in selectable
+    ]
+
+    selected = choose(
+        T=T,
+        options=options,
+        default_index=0,
+        pre_text=T.choose_backend.backend_pre_text,
+        post_text=T.choose_backend.backend_post_text.format(
+            backend=labels[default_backend]
+        ),
     )
+    if selected == -1:
+        sys.exit(0)
 
-    print("\n-----\n")
-    print(T.choose_backend.backend_menu_title)
-    print()
-    for index, backend in enumerate(backend_order, start=1):
-        status = T.choose_backend.available
-        if not availability[backend]:
-            status = T.choose_backend.unavailable
-            if reasons.get(backend):
-                status = T.choose_backend.unavailable_with_reason.format(
-                    reason=reasons[backend]
-                )
-        print(
-            T.choose_backend.backend_option.format(
-                index=index,
-                backend=labels[backend],
-                status=status,
-            )
-        )
-    print(T.choose_backend.exit_option)
-    print()
-    print(
-        T.choose_backend.backend_recommendation.format(backend=labels[default_backend])
-    )
-
-    while True:
-        content = ask(hint(T.input_hint))
-        if content == "":
-            print(note_on_hint(yellow(T.input_hint), T.choose_backend.defaulting))
-            return ok(default_backend)
-        if content == "6":
-            sys.exit(0)
-        try:
-            selected_index = int(content)
-        except ValueError:
-            print(red(T.choose_backend.invalid_backend_choice))
-            continue
-        if selected_index < 1 or selected_index > len(backend_order):
-            print(red(T.choose_backend.invalid_backend_choice))
-            continue
-
-        selected_backend = backend_order[selected_index - 1]
-        if not availability[selected_backend]:
-            print(red(T.choose_backend.backend_not_available))
-            continue
-        return ok(selected_backend)
+    return ok(selectable[selected])
 
 
 def _choose_tensorrt_config(
@@ -342,38 +314,24 @@ def _choose_tensorrt_config(
     if len(config_groups) == 1:
         return ok(candidates[0].config)
 
-    print("\n-----\n")
-    print(T.choose_backend.trt_gpu_menu_title)
-    print()
-    for index, gpu in enumerate(candidates):
-        line = T.choose_backend.trt_gpu_option.format(
-            index=index,
+    options = [
+        T.choose_backend.trt_gpu_option.format(
             gpu_name=gpu.gpu_name,
             vram=_format_vram(gpu.vram_mib),
             compute_cap=_format_compute_cap(gpu.compute_capability),
             driver=_format_driver(gpu.driver_version),
         )
-        if index == 0:
-            line += T.choose_backend.gpu_default_suffix
-        print(line)
-    print(T.choose_backend.exit_option)
-
-    while True:
-        content = ask(hint(T.input_hint))
-        if content == "":
-            print(note_on_hint(yellow(T.input_hint), T.choose_backend.gpu_defaulting))
-            return ok(candidates[0].config)
-        if content == "6":
-            sys.exit(0)
-        try:
-            selected_index = int(content)
-        except ValueError:
-            print(red(T.choose_backend.invalid_gpu_choice))
-            continue
-        if selected_index < 0 or selected_index >= len(candidates):
-            print(red(T.choose_backend.invalid_gpu_choice))
-            continue
-        return ok(candidates[selected_index].config)
+        for gpu in candidates
+    ]
+    selected = choose(
+        T=T,
+        options=options,
+        default_index=0,
+        pre_text=T.choose_backend.trt_gpu_pre_text,
+    )
+    if selected == -1:
+        sys.exit(0)
+    return ok(candidates[selected].config)
 
 
 def _choose_onnx_cuda_config(
@@ -397,35 +355,21 @@ def _choose_onnx_cuda_config(
     if len(config_groups) == 1:
         return ok(candidates[0].config)
 
-    print("\n-----\n")
-    print(T.choose_backend.onnx_cuda_gpu_menu_title)
-    print()
-    for index, gpu in enumerate(candidates):
-        line = T.choose_backend.onnx_cuda_gpu_option.format(
-            index=index,
+    options = [
+        T.choose_backend.onnx_cuda_gpu_option.format(
             gpu_name=gpu.gpu_name,
             vram=_format_vram(gpu.vram_mib),
             compute_cap=_format_compute_cap(gpu.compute_capability),
             driver=_format_driver(gpu.driver_version),
         )
-        if index == 0:
-            line += T.choose_backend.gpu_default_suffix
-        print(line)
-    print(T.choose_backend.exit_option)
-
-    while True:
-        content = ask(hint(T.input_hint))
-        if content == "":
-            print(note_on_hint(yellow(T.input_hint), T.choose_backend.gpu_defaulting))
-            return ok(candidates[0].config)
-        if content == "6":
-            sys.exit(0)
-        try:
-            selected_index = int(content)
-        except ValueError:
-            print(red(T.choose_backend.invalid_gpu_choice))
-            continue
-        if selected_index < 0 or selected_index >= len(candidates):
-            print(red(T.choose_backend.invalid_gpu_choice))
-            continue
-        return ok(candidates[selected_index].config)
+        for gpu in candidates
+    ]
+    selected = choose(
+        T=T,
+        options=options,
+        default_index=0,
+        pre_text=T.choose_backend.onnx_cuda_gpu_pre_text,
+    )
+    if selected == -1:
+        sys.exit(0)
+    return ok(candidates[selected].config)
