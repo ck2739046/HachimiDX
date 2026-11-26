@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from . import console_journal, en_us, zh_cn
+from . import op_result as installer_op_result
 from .choose_backend import choose_backend
 from .color import (
     cyan,
@@ -26,6 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]  # 往上三级目录
 
 VERSION_FILE_PATH = ROOT / "src" / "version.json"
 
+# ffmpeg 编码器检测所需的路径
+FFMPEG_EXE_PATH = ROOT / "src" / "resources" / "ffmpeg" / "bin" / "ffmpeg.exe"
+TEST_H264_PATH = ROOT / "src" / "resources" / "test_h264.mp4"
+
 # 在 ask_language() 中赋值
 T = en_us
 
@@ -37,6 +42,15 @@ EXIT_LAUNCH_HACHIMIDX = 273
 
 # 由 read_edition() 根据 src/version.json 赋值
 IS_LITE = False
+
+# 后端 key -> 与 GUI 设置页「模型后端」下拉框一致
+MODEL_BACKEND_DISPLAY_NAMES = {
+    "trt": "TensorRT",
+    "onnx_cuda": "ONNX Cuda",
+    "onnx_dml": "ONNX DML",
+    "ncnn": "NCNN",
+    "onnx_cpu": "ONNX CPU",
+}
 
 # 两个版本共用的基础依赖
 GENERAL_DEPENDENCIES = [
@@ -258,6 +272,9 @@ def install_lite() -> OpResult[None]:
     if not is_success:
         return err("Failed to install dependencies.")
 
+    # 测视频编码器
+    ffmpeg_encoder = detect_ffmpeg_encoder()
+
     # 结束
     print("\n-----\n")
     print(green(T.install.done))
@@ -330,6 +347,9 @@ def install(is_reinstall: bool = False) -> OpResult[None]:
     is_success = general_pip_install("Other dependencies", cmd)
     if not is_success:
         sys.exit(1)
+
+    # 如果是重新安装, 不检测 ffmpeg_encoder
+    ffmpeg_encoder = None if is_reinstall else detect_ffmpeg_encoder()
 
     # 结束
     print("\n-----\n")
@@ -566,16 +586,39 @@ def modify_ultralytics_for_dml(recover: bool = False) -> OpResult[None]:
     return ok()
 
 
-def print_model_backend_reminder(backend: str, is_reinstall: bool) -> None:
+def detect_ffmpeg_encoder() -> str | None:
 
-    # 后端 key -> 与 GUI 设置页「模型后端」下拉框一致
-    MODEL_BACKEND_DISPLAY_NAMES = {
-        "trt": "TensorRT",
-        "onnx_cuda": "ONNX Cuda",
-        "onnx_dml": "ONNX DML",
-        "ncnn": "NCNN",
-        "onnx_cpu": "ONNX CPU",
-    }
+    print("\n-----\n")
+    print(cyan(T.ffmpeg_encoder.start))
+
+    try:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from src.core.check_device.check_ffmpeg_encoder import detect_encoder
+    except Exception as e:
+        reason = str(e) or repr(e)
+        print("\n-----\n")
+        print(yellow(T.ffmpeg_encoder.failed.format(reason=reason)))
+        return None
+
+    print("\n-----\n")
+    result = detect_encoder(
+        FFMPEG_EXE_PATH,
+        TEST_H264_PATH,
+        result_module=installer_op_result,
+    )
+    if not result.is_ok:
+        print("\n-----\n")
+        print(yellow(T.ffmpeg_encoder.failed.format(reason=result.error_msg)))
+        return None
+
+    encoder = str(result.value or "").strip()
+    print("\n-----\n")
+    print(green(T.ffmpeg_encoder.success.format(encoder=encoder)))
+    return encoder
+
+
+def print_model_backend_reminder(backend: str, is_reinstall: bool) -> None:
 
     reminder = T.model_backend_reminder
     backend_name = MODEL_BACKEND_DISPLAY_NAMES.get(backend, backend)

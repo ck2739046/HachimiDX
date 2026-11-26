@@ -58,6 +58,13 @@ install = SN(
 )
 
 
+ffmpeg_encoder = SN(
+    start="Detecting video encoder...",
+    success="Detection completed. Recommended encoder: {encoder}",
+    failed="Video encoder detection failed: {reason}",
+)
+
+
 model_backend_reminder = SN(
     title="IMPORTANT: the model backend still needs to be set up in the application!",
     step1='1. After HachimiDX opens, go to the "Settings" page.',

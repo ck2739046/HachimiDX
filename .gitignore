@@ -20,13 +20,13 @@ data/temp/
 data/settings.json
 data/settings.json.bak
 data/logs/
+data/install_receipt.json
 
 python/
 HachimiDX/
 HachimiDX-Lite/
 
 HachimiDX.exe
-HachimiDX-Lite.exe
 HachimiDX*.7z
 HachimiDX*.zip
 yolo26n.pt

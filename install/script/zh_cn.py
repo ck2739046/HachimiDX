@@ -58,6 +58,13 @@ install = SN(
 )
 
 
+ffmpeg_encoder = SN(
+    start="正在检测视频编码器...",
+    success="检测完成。推荐使用的编码器：{encoder}",
+    failed="视频编码器检测失败：{reason}",
+)
+
+
 model_backend_reminder = SN(
     title="重要：还需要在应用内设置模型后端！",
     step1="1. 打开 HachimiDX 后，进入「应用设置」页面。",
