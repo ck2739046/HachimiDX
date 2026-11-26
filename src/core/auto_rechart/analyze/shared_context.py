@@ -10,13 +10,6 @@ from ...tools import FFprobeInspect
 from ..detect.track import _load_track_results
 from ..touch_area import TouchAreaMap, get_touch_area_map
 
-__all__ = [
-    "SharedContext",
-    "create_shared_context",
-    "get_a_zone_endpoint",
-    "get_max_track_id",
-]
-
 
 @dataclass
 class SharedContext:

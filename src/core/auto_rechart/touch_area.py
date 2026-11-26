@@ -10,13 +10,6 @@ import math
 import cv2
 import numpy as np
 
-__all__ = [
-    "STD_TOUCH_AREA_POLYGONS",
-    "TouchAreaMap",
-    "get_touch_area_map",
-    "get_touch_area_polygons",
-]
-
 # 1080p 标准坐标系: 面板中心 (540, 540), 面板半径 540
 _STD_SIZE = 1080
 _STD_CX = 540
