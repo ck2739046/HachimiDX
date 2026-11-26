@@ -156,6 +156,7 @@ def main():
             result = install_lite()
             if not result.is_ok:
                 print(red(print_op_result(result)))
+                sys.exit(1)
         else:
             # 完整版有安装、重装后端、退出选项
             print("\n-----")
@@ -164,11 +165,13 @@ def main():
                 result = install()
                 if not result.is_ok:
                     print(red(print_op_result(result)))
+                    sys.exit(1)
 
             elif choice == "2":
                 result = reinstall_backend()
                 if not result.is_ok:
                     print(red(print_op_result(result)))
+                    sys.exit(1)
 
             elif choice == "3":
                 sys.exit(0)
@@ -178,6 +181,7 @@ def main():
                 result = install()
                 if not result.is_ok:
                     print(red(print_op_result(result)))
+                    sys.exit(1)
 
     except KeyboardInterrupt:
         print("\n" + yellow("KeyboardInterrupt detected, exiting..."))
