@@ -96,7 +96,7 @@ class SettingsPage(BaseOutputPage):
         self.model_status_label = None
         self.open_install_script_button = None
         self.ffmpeg_hw_encoder_combo_box = None
-        self.check_ffmpeg_hw_accel_button = None
+        self.check_ffmpeg_encoder_button = None
         self.ffmpeg_detect_status_label = None
 
         # Lite 版无模型推理功能，隐藏相关组件
@@ -292,11 +292,11 @@ class SettingsPage(BaseOutputPage):
         self.ffmpeg_hw_encoder_combo_box = self._create_combo_from_definition(
             S_Defs.ffmpeg_hw_encoder, length=130
         )
-        self.check_ffmpeg_hw_accel_button = create_outline_button(
+        self.check_ffmpeg_encoder_button = create_outline_button(
             i18n.t(f"{I18N_Prefix}.ui_auto_detect_hw_button")
         )
-        self.check_ffmpeg_hw_accel_button.clicked.connect(
-            self.on_check_ffmpeg_hw_accel_clicked
+        self.check_ffmpeg_encoder_button.clicked.connect(
+            self.on_check_ffmpeg_encoder_clicked
         )
         auto_detect_help = create_help_icon(
             i18n.t(f"{I18N_Prefix}.ui_auto_detect_hw_help")
@@ -307,7 +307,7 @@ class SettingsPage(BaseOutputPage):
         self._add_row(
             i18n.t(f"{I18N_Prefix}.ui_ffmpeg_encoder_label"),
             self.ffmpeg_hw_encoder_combo_box,
-            self.check_ffmpeg_hw_accel_button,
+            self.check_ffmpeg_encoder_button,
             auto_detect_help,
             self.ffmpeg_detect_status_label,
         )
@@ -466,13 +466,15 @@ class SettingsPage(BaseOutputPage):
 
         combo_box.blockSignals(False)
 
-    def _refresh_ffmpeg_hw_accel_ui(self, encoder_value: str | None = None) -> None:
+    def _refresh_check_ffmpeg_encoder_ui(
+        self, encoder_value: str | None = None
+    ) -> None:
         self._refresh_combo_options(
             self.ffmpeg_hw_encoder_combo_box, S_Defs.ffmpeg_hw_encoder, encoder_value
         )
 
     @staticmethod
-    def _parse_ffmpeg_hw_accel_results(recent_output: str) -> str | None:
+    def _parse_check_ffmpeg_encoder_results(recent_output: str) -> str | None:
         encoder_value = None
 
         for line in recent_output.splitlines():
@@ -480,7 +482,7 @@ class SettingsPage(BaseOutputPage):
             if not line:
                 continue
 
-            if line.startswith("FFMPEG_HW_ENCODER_RESULT:"):
+            if line.startswith("FFMPEG_ENCODER_RESULT:"):
                 encoder_value = line.partition(":")[2].strip() or None
 
         return encoder_value
@@ -743,7 +745,7 @@ class SettingsPage(BaseOutputPage):
             self.open_install_script_button,
             self.inference_device_combo_box,
             self.ffmpeg_hw_encoder_combo_box,
-            self.check_ffmpeg_hw_accel_button,
+            self.check_ffmpeg_encoder_button,
             self.check_update_checkbox,
             self.check_update_now_button,
             self.language_combo_box,
@@ -795,7 +797,7 @@ class SettingsPage(BaseOutputPage):
 
         if self._has_active_runner():
             return False
-        if worker_type not in {"check", "convert", "ffmpeg_hw_accel_check"}:
+        if worker_type not in {"check", "convert", "check_ffmpeg_encoder"}:
             return False
 
         result = process_manager_api.start(cmd)
@@ -991,7 +993,7 @@ class SettingsPage(BaseOutputPage):
         # 手动改下拉框后，上一次自动检测的结论不再对应当前选择
         self._set_ffmpeg_detect_status(None, UI_Style.COLORS["text_secondary"])
 
-    def on_check_ffmpeg_hw_accel_clicked(self) -> None:
+    def on_check_ffmpeg_encoder_clicked(self) -> None:
         if self._has_active_runner():
             return
 
@@ -999,8 +1001,8 @@ class SettingsPage(BaseOutputPage):
             i18n.t(f"{I18N_Prefix}.ui_ffmpeg_detect_running"),
             UI_Style.COLORS["text_secondary"],
         )
-        cmd = build_cmd_head_python_exe(PathManage.CHECK_FFMPEG_HW_ACCEL_WORKER_PATH)
-        if not self._start_worker_cmd(cmd, "ffmpeg_hw_accel_check"):
+        cmd = build_cmd_head_python_exe(PathManage.CHECK_FFMPEG_ENCODER_WORKER_PATH)
+        if not self._start_worker_cmd(cmd, "check_ffmpeg_encoder"):
             self._set_ffmpeg_detect_status(
                 i18n.t(f"{I18N_Prefix}.ui_ffmpeg_detect_failed"),
                 UI_Style.COLORS["error"],
@@ -1132,8 +1134,8 @@ class SettingsPage(BaseOutputPage):
             self._handle_check_runner_ended(task_state.backend, ended)
         elif task_state.task_type == "convert":
             self._handle_convert_runner_ended(task_state.backend, ended)
-        elif task_state.task_type == "ffmpeg_hw_accel_check":
-            self._handle_ffmpeg_hw_accel_runner_ended(ended)
+        elif task_state.task_type == "check_ffmpeg_encoder":
+            self._handle_check_ffmpeg_encoder_runner_ended(ended)
 
     def _handle_check_runner_ended(self, backend: str, ended) -> None:
 
@@ -1266,7 +1268,7 @@ class SettingsPage(BaseOutputPage):
                 )
             )
 
-    def _handle_ffmpeg_hw_accel_runner_ended(self, ended) -> None:
+    def _handle_check_ffmpeg_encoder_runner_ended(self, ended) -> None:
         if getattr(ended, "cancelled", False):
             self._set_ffmpeg_detect_status(None, UI_Style.COLORS["text_secondary"])
             return
@@ -1284,10 +1286,10 @@ class SettingsPage(BaseOutputPage):
             return
 
         self.output_widget.flush_buffer()
-        encoder_value = self._parse_ffmpeg_hw_accel_results(
+        encoder_value = self._parse_check_ffmpeg_encoder_results(
             self.output_widget.get_recent_lines(7)
         )
-        self._refresh_ffmpeg_hw_accel_ui(encoder_value)
+        self._refresh_check_ffmpeg_encoder_ui(encoder_value)
         if encoder_value:
             self._set_ffmpeg_detect_status(
                 i18n.t(

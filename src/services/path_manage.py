@@ -71,8 +71,8 @@ class PathManage:
     CHECK_DEVICE_WORKER_PATH: Path = WORKERS_DIR / "check_device_worker.py"
     MODEL_CONVERT_WORKER_PATH: Path = WORKERS_DIR / "model_convert_worker.py"
     AUDIO_ALIGN_WORKER_PATH: Path = WORKERS_DIR / "audio_align_worker.py"
-    CHECK_FFMPEG_HW_ACCEL_WORKER_PATH: Path = (
-        WORKERS_DIR / "check_ffmpeg_hw_accel_worker.py"
+    CHECK_FFMPEG_ENCODER_WORKER_PATH: Path = (
+        WORKERS_DIR / "check_ffmpeg_encoder_worker.py"
     )
 
     # 初始化时可以不存在的路径
@@ -303,7 +303,7 @@ class PathManage:
             cls.AUTO_RECHART_WORKER_PATH,
             cls.CHECK_DEVICE_WORKER_PATH,
             cls.MODEL_CONVERT_WORKER_PATH,
-            cls.CHECK_FFMPEG_HW_ACCEL_WORKER_PATH,
+            cls.CHECK_FFMPEG_ENCODER_WORKER_PATH,
         ]:
             if not file_path.is_file():
                 error_msg = (
