@@ -148,19 +148,20 @@ pip_install = SN(
 
 
 legacy_trt = SN(
-    unsupported_version="不支持通过 ZIP 安装 TensorRT {version}。",
-    download_start="正在从 NVIDIA 官网下载 {filename}...",
-    download_progress="已下载 {downloaded:.1f}/{total:.1f} MB ({percent:.1f}%)",
+    unsupported_version="本安装器不支持 TensorRT {version}。",
+    download_start="正在从 NVIDIA 下载 {filename}...",
+    download_progress="已下载 {downloaded:.1f}/{total:.1f} MB（{percent:.1f}%）",
     download_progress_unknown="已下载 {downloaded:.1f} MB",
-    download_failed="下载 TensorRT ZIP 时发生错误: {e}",
+    download_failed="下载 TensorRT ZIP 失败：{e}",
     invalid_archive="下载的 TensorRT 文件不是有效的 ZIP 归档。",
-    install_wheel="正在安装 TensorRT Python wheel: {filename}",
-    invalid_version="TensorRT 版本格式无效: {version}",
-    runtime_install_failed="部署 TensorRT DLL 时发生错误: {e}",
-    verify_success="TensorRT {version} 加载验证成功。",
-    verify_failed="TensorRT 安装验证失败: {e}",
+    install_wheel="正在安装 TensorRT Python wheel：{filename}",
+    remove_runtime_warning="警告：删除旧版 TensorRT 运行库失败。",
+    remove_runtime_failed="删除旧版 TensorRT 运行库失败。",
+    runtime_install_failed="部署 TensorRT DLL 失败：{e}",
+    verify_success="TensorRT {version} 验证成功。",
+    verify_failed="TensorRT 验证失败：{e}",
     success="TensorRT {version} 安装完成。",
-    install_failed="安装旧版 TensorRT 时发生错误: {e}",
+    install_failed="安装旧版 TensorRT 失败：{e}",
 )
 
 

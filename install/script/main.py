@@ -219,7 +219,7 @@ def reinstall_backend() -> OpResult[None]:
     except Exception as e:
         return err("failed to uninstall existing backend.", error_raw=e)
 
-    result = remove_legacy_tensorrt_runtime(ROOT)
+    result = remove_legacy_tensorrt_runtime(ROOT, T)
     if not result.is_ok:
         return err("failed to remove legacy TensorRT runtime.", inner=result)
 

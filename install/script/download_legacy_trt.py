@@ -6,8 +6,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from .color import cyan, green
-from .op_result import OpResult, err, ok
+from .color import cyan, green, yellow
+from .op_result import OpResult, err, ok, print_op_result
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +96,10 @@ def install_legacy_tensorrt(
 
         result = _verify_installation(root, python_executable, package, T)
         if not result.is_ok:
-            remove_legacy_tensorrt_runtime(root)
+            cleanup_result = remove_legacy_tensorrt_runtime(root, T)
+            if not cleanup_result.is_ok:
+                print(yellow(T.legacy_trt.remove_runtime_warning))
+                print(print_op_result(cleanup_result))
             _uninstall_tensorrt_wheel(python_executable)
             return result
 
@@ -104,7 +107,10 @@ def install_legacy_tensorrt(
         return ok()
 
     except Exception as e:
-        remove_legacy_tensorrt_runtime(root)
+        cleanup_result = remove_legacy_tensorrt_runtime(root, T)
+        if not cleanup_result.is_ok:
+            print(yellow(T.legacy_trt.remove_runtime_warning))
+            print(print_op_result(cleanup_result))
         if wheel_path is not None:
             _uninstall_tensorrt_wheel(python_executable)
         return err(T.legacy_trt.install_failed.format(e=e), error_raw=e)
@@ -112,13 +118,13 @@ def install_legacy_tensorrt(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def remove_legacy_tensorrt_runtime(root: Path) -> OpResult[None]:
+def remove_legacy_tensorrt_runtime(root: Path, T) -> OpResult[None]:
     runtime_root = root / "python" / "tensorrt_runtime"
     try:
         shutil.rmtree(runtime_root, ignore_errors=True)
         return ok()
     except Exception as e:
-        return err("Failed to remove legacy TensorRT runtime.", error_raw=e)
+        return err(T.legacy_trt.remove_runtime_failed, error_raw=e)
 
 
 def _download_archive(
@@ -127,6 +133,7 @@ def _download_archive(
     T,
 ) -> OpResult[None]:
     print(cyan(T.legacy_trt.download_start.format(filename=package.filename)))
+    progress_printed = False
     try:
         request = urllib.request.Request(
             package.url,
@@ -147,9 +154,12 @@ def _download_archive(
                 output.write(chunk)
                 downloaded += len(chunk)
                 _print_download_progress(downloaded, total, T)
+                progress_printed = True
         print()
         return ok()
     except Exception as e:
+        if progress_printed:
+            print()
         return err(T.legacy_trt.download_failed.format(e=e), error_raw=e)
 
 
