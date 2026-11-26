@@ -61,7 +61,7 @@ install = SN(
 ffmpeg_encoder = SN(
     start="Detecting video encoder...",
     success="Detection completed. Recommended encoder: {encoder}",
-    failed="Video encoder detection failed: {reason}",
+    failed="Warning: Failed to detect video encoder: {reason}",
 )
 
 

@@ -627,13 +627,17 @@ def detect_ffmpeg_encoder() -> str | None:
         TEST_H264_PATH,
         result_module=installer_op_result,
     )
+    print("\n-----\n")
+
     if not result.is_ok:
-        print("\n-----\n")
         print(yellow(T.ffmpeg_encoder.failed.format(reason=result.error_msg)))
         return None
 
     encoder = str(result.value or "").strip()
-    print("\n-----\n")
+    if not encoder:
+        print(yellow(T.ffmpeg_encoder.failed.format(reason="empty detection result")))
+        return None
+
     print(green(T.ffmpeg_encoder.success.format(encoder=encoder)))
     return encoder
 

@@ -61,7 +61,7 @@ install = SN(
 ffmpeg_encoder = SN(
     start="正在检测视频编码器...",
     success="检测完成。推荐使用的编码器：{encoder}",
-    failed="视频编码器检测失败：{reason}",
+    failed="警告：视频编码器检测失败：{reason}",
 )
 
 
