@@ -99,34 +99,29 @@ Recommended only in mainland China; not recommended elsewhere.
 
 
 choose_backend = SN(
-    detect_start="Checking all inference backends and GPUs...",
+    detect_start="Detecting inference backends and GPUs...",
     summary_title="Inference backend detection results:",
-    available="Available",
-    unavailable="Unavailable",
-    backend_status="{backend}: {status}",
-    backend_reason="  Reason: {reason}",
-    gpu_status="  GPU {index}: {gpu_name}{details} -- {status}",
-    gpu_unavailable="Unavailable: {reason}",
-    nvidia_gpu_details=", VRAM {vram} GB, SM {compute_cap}, driver {driver}",
+    reason="Reason: {reason}",
+    unknown_reason="Unknown reason.",
+    unknown_cpu="unknown CPU",
+    nvidia_info_failed="Failed to read NVIDIA GPU information.",
     onnx_cpu_backend="ONNX CPU",
     trt_backend="TensorRT",
     onnx_cuda_backend="ONNX CUDA",
     onnx_dml_backend="ONNX DML",
     ncnn_backend="NCNN",
-    no_available_gpu="No usable GPU was detected.",
-    no_gpu_detected="No target GPU was detected.",
+    no_gpu_detected="No GPU was detected.",
     unknown_detection_error="Detection failed.",
-    detection_exception="An exception occurred while checking {backend}: {error}",
+    detection_exception="Failed to check {backend}: {error}",
     backend_pre_text="Select the inference backend to install:",
     backend_option="{backend}",
     backend_post_text="Recommended: {backend}",
-    backend_selection_failed="Backend selection failed.",
     trt_not_available="No usable NVIDIA GPU was detected.",
-    trt_selection_failed="TensorRT GPU configuration selection failed.",
+    trt_selection_failed="Failed to select the TensorRT GPU configuration.",
     trt_gpu_pre_text="The usable NVIDIA GPUs have different configurations. Select a GPU to use:",
     trt_gpu_option="{gpu_name}, VRAM {vram} GB, compute capability {compute_cap}, driver {driver}",
     onnx_cuda_not_available="No NVIDIA GPU is available for ONNX CUDA.",
-    onnx_cuda_selection_failed="ONNX CUDA GPU configuration selection failed.",
+    onnx_cuda_selection_failed="Failed to select the ONNX CUDA GPU configuration.",
     onnx_cuda_gpu_pre_text="The usable NVIDIA GPUs have different configurations. Select an ONNX CUDA configuration:",
     onnx_cuda_gpu_option="{gpu_name}, VRAM {vram} GB, compute capability {compute_cap}, driver {driver}",
 )
@@ -171,43 +166,34 @@ legacy_trt = SN(
 
 
 detect_trt = SN(
-    start="Checking whether TensorRT is available...",
-    gpu_detected_title="Detected NVIDIA GPU:",
-    select_gpu_prompt="Select the GPU number to use (0, 1, 2, ...): ",
-    select_gpu_try_again="  Invalid input. Please try again.",
-    insufficient_memory="GPU VRAM {real_vram} GB is below the minimum requirement of {min_vram} GB. Please use another GPU or backend.",
-    low_compute_cap="GPU compute capability {compute_cap} is below the minimum requirement {min_compute_cap}. Please upgrade the GPU or use another backend.",
-    invalid_driver_version="GPU driver version {driver_version} is below the minimum requirement {min_driver_version}. Please upgrade the GPU driver or use another backend.",
+    nvidia_info_failed="Failed to read NVIDIA GPU information.",
+    gpu_list_empty="NVIDIA GPU detection returned no data.",
+    insufficient_memory="GPU VRAM is {real_vram} GB, below the required {min_vram} GB. Use another GPU or backend.",
+    low_compute_cap="GPU compute capability {compute_cap} is below the required {min_compute_cap}. Upgrade the GPU or use another backend.",
+    invalid_driver_version="GPU driver version {driver_version} is below the required {min_driver_version}. Upgrade the GPU driver or use another backend.",
 )
 
 
 detect_onnx_cuda = SN(
-    low_compute_cap="GPU compute capability {compute_cap} is below the minimum requirement {min_compute_cap}. Please upgrade the GPU or use another backend.",
-    invalid_driver_version="GPU driver version {driver_version} is below the minimum requirement {min_driver_version}. Please upgrade the GPU driver or use another backend.",
+    low_compute_cap="GPU compute capability {compute_cap} is below the required {min_compute_cap}. Upgrade the GPU or use another backend.",
+    invalid_driver_version="GPU driver version {driver_version} is below the required {min_driver_version}. Upgrade the GPU driver or use another backend.",
 )
 
 
 detect_ncnn = SN(
-    start="Checking whether NCNN is available...",
     loader_unavailable="The system Vulkan Loader was not found. Install or update the GPU driver.",
-    api_unavailable="The system Vulkan Loader does not provide the required Vulkan 1.0 API.",
-    no_compute_gpu="No integrated or discrete GPU with a Vulkan compute queue was detected.",
+    api_unavailable="The system Vulkan Loader does not support the required Vulkan 1.0 API.",
+    no_compute_gpu="No integrated or discrete GPU supports Vulkan compute.",
     no_compute_queue="The GPU has no Vulkan compute queue.",
-    check_failed="An error occurred while checking Vulkan GPUs.",
-    gpu_detected_title="Detected GPU available for NCNN:",
-    gpu_info="{index}. {gpu_name}",
+    check_failed="Failed to check Vulkan GPUs.",
 )
 
 
 detect_dml = SN(
-    start="Checking for a DirectX 12 GPU required by ONNX DML...",
     loader_unavailable="The system DXGI or Direct3D 12 runtime was not found. Update Windows and the GPU driver.",
-    api_unavailable="The system does not provide the required DXGI or Direct3D 12 API.",
-    no_d3d12_gpu="No hardware GPU supporting Direct3D 12 Feature Level 12_0 was detected. Update the GPU driver or use another backend.",
-    device_unavailable="A Direct3D 12 device supporting Feature Level 12_0 could not be created.",
-    check_failed="An error occurred while checking DirectX 12 GPUs.",
-    gpu_detected_title="Detected DirectX 12 GPU available for ONNX DML:",
-    gpu_info="{index}. {gpu_name}",
+    api_unavailable="The system does not support the required DXGI or Direct3D 12 API.",
+    device_unavailable="Failed to create a Direct3D 12 device with Feature Level 12_0.",
+    check_failed="Failed to check DirectX 12 GPUs.",
 )
 
 

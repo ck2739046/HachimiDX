@@ -101,34 +101,29 @@ PyPI 镜像可加速下载，是否启用？
 
 
 choose_backend = SN(
-    detect_start="正在检测所有推理后端和显卡...",
+    detect_start="正在检测推理后端和显卡...",
     summary_title="推理后端检测结果：",
-    available="可用",
-    unavailable="不可用",
-    backend_status="{backend}：{status}",
-    backend_reason="  原因：{reason}",
-    gpu_status="  GPU {index}：{gpu_name}{details} —— {status}",
-    gpu_unavailable="不可用：{reason}",
-    nvidia_gpu_details="，显存 {vram} GB，SM {compute_cap}，驱动 {driver}",
+    reason="原因：{reason}",
+    unknown_reason="未知原因。",
+    unknown_cpu="未知 CPU",
+    nvidia_info_failed="读取 NVIDIA 显卡信息失败。",
     onnx_cpu_backend="ONNX CPU",
     trt_backend="TensorRT",
     onnx_cuda_backend="ONNX CUDA",
     onnx_dml_backend="ONNX DML",
     ncnn_backend="NCNN",
-    no_available_gpu="没有可用的 GPU。",
-    no_gpu_detected="没有检测到目标 GPU。",
+    no_gpu_detected="未检测到显卡。",
     unknown_detection_error="检测失败。",
-    detection_exception="{backend} 检测时发生异常：{error}",
+    detection_exception="检测 {backend} 失败：{error}",
     backend_pre_text="请选择要安装的推理后端：",
     backend_option="{backend}",
     backend_post_text="推荐安装 {backend}",
-    backend_selection_failed="推理后端选择失败。",
     trt_not_available="未检测到可用 NVIDIA 显卡。",
-    trt_selection_failed="TensorRT 显卡配置选择失败。",
+    trt_selection_failed="选择 TensorRT 显卡配置失败。",
     trt_gpu_pre_text="可用 NVIDIA 显卡的配置不同，请选择要使用的显卡：",
     trt_gpu_option="{gpu_name}，显存 {vram} GB，计算能力 {compute_cap}，驱动 {driver}",
     onnx_cuda_not_available="没有可用于 ONNX CUDA 的 NVIDIA 显卡。",
-    onnx_cuda_selection_failed="ONNX CUDA 显卡配置选择失败。",
+    onnx_cuda_selection_failed="选择 ONNX CUDA 显卡配置失败。",
     onnx_cuda_gpu_pre_text="可用 NVIDIA 显卡的配置不同，请选择 ONNX CUDA 安装配置：",
     onnx_cuda_gpu_option="{gpu_name}，显存 {vram} GB，计算能力 {compute_cap}，驱动 {driver}",
 )
@@ -173,43 +168,34 @@ legacy_trt = SN(
 
 
 detect_trt = SN(
-    start="正在检测 TensorRT 是否可用...",
-    gpu_detected_title="检测到 NVIDIA 显卡:",
-    select_gpu_prompt="请选择要使用的显卡编号 (0, 1, 2, ...): ",
-    select_gpu_try_again="  输入无效，请重新输入。",
-    insufficient_memory="显卡的显存 {real_vram} GB 低于最低要求 {min_vram} GB，请更换显卡或使用其他后端。",
-    low_compute_cap="显卡的计算能力 {compute_cap} 低于最低要求 {min_compute_cap}, 请升级显卡或使用其他后端。",
-    invalid_driver_version="显卡的驱动版本 {driver_version} 低于最低要求 {min_driver_version}, 请升级显卡驱动或使用其他后端。",
+    nvidia_info_failed="读取 NVIDIA 显卡信息失败。",
+    gpu_list_empty="未获取到 NVIDIA 显卡信息。",
+    insufficient_memory="显卡显存为 {real_vram} GB，低于最低要求 {min_vram} GB；请更换显卡或改用其他后端。",
+    low_compute_cap="显卡计算能力 {compute_cap} 低于最低要求 {min_compute_cap}；请升级显卡或改用其他后端。",
+    invalid_driver_version="显卡驱动版本 {driver_version} 低于最低要求 {min_driver_version}；请升级显卡驱动或改用其他后端。",
 )
 
 
 detect_onnx_cuda = SN(
-    low_compute_cap="显卡的计算能力 {compute_cap} 低于最低要求 {min_compute_cap}，请升级显卡或使用其他后端。",
-    invalid_driver_version="显卡的驱动版本 {driver_version} 低于最低要求 {min_driver_version}，请升级显卡驱动或使用其他后端。",
+    low_compute_cap="显卡计算能力 {compute_cap} 低于最低要求 {min_compute_cap}；请升级显卡或改用其他后端。",
+    invalid_driver_version="显卡驱动版本 {driver_version} 低于最低要求 {min_driver_version}；请升级显卡驱动或改用其他后端。",
 )
 
 
 detect_ncnn = SN(
-    start="正在检测 NCNN 是否可用...",
     loader_unavailable="未找到系统 Vulkan Loader，请安装或升级显卡驱动。",
-    api_unavailable="系统 Vulkan Loader 缺少必要的 Vulkan 1.0 API。",
-    no_compute_gpu="未检测到具有 Vulkan 计算队列的独立或集成 GPU。",
-    no_compute_queue="没有 Vulkan 计算队列。",
-    check_failed="检测 Vulkan GPU 时发生错误。",
-    gpu_detected_title="检测到可用于 NCNN 的 GPU:",
-    gpu_info="{index}. {gpu_name}",
+    api_unavailable="系统 Vulkan Loader 不支持所需的 Vulkan 1.0 API。",
+    no_compute_gpu="未检测到支持 Vulkan 计算的集成或独立显卡。",
+    no_compute_queue="该显卡不支持 Vulkan 计算队列。",
+    check_failed="检测 Vulkan 显卡失败。",
 )
 
 
 detect_dml = SN(
-    start="正在检测 ONNX DML 所需的 DirectX 12 GPU...",
     loader_unavailable="未找到系统 DXGI 或 Direct3D 12 运行库，请更新 Windows 和显卡驱动。",
-    api_unavailable="系统缺少所需的 DXGI 或 Direct3D 12 API。",
-    no_d3d12_gpu="未检测到支持 Direct3D 12 Feature Level 12_0 的硬件 GPU，请更新显卡驱动或使用其他后端。",
+    api_unavailable="系统不支持所需的 DXGI 或 Direct3D 12 API。",
     device_unavailable="无法创建支持 Direct3D 12 Feature Level 12_0 的设备。",
-    check_failed="检测 DirectX 12 GPU 时发生错误。",
-    gpu_detected_title="检测到可用于 ONNX DML 的 DirectX 12 GPU:",
-    gpu_info="{index}. {gpu_name}",
+    check_failed="检测 DirectX 12 显卡失败。",
 )
 
 

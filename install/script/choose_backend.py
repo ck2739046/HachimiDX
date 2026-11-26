@@ -3,8 +3,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from typing import Any
 
-from .color import cyan
+from .backend_report import render_backend_block, render_cpu_block
+from .color import cyan, yellow
 from .console_input import choose
+from .detect_cpu import get_cpu_name
 from .detect_ncnn import detect_ncnn_availability
 from .detect_nvidia import get_nvidia_gpu_info
 from .detect_onnx_cuda import (
@@ -50,8 +52,8 @@ def choose_backend(T) -> OpResult[BackendChoice]:
             lambda current_text: detect_onnx_cuda_availability(current_text, gpus),
         )
     else:
-        trt_result = err("Failed to get NVIDIA GPU info.", inner=nvidia_result)
-        onnx_cuda_result = err("Failed to get NVIDIA GPU info.", inner=nvidia_result)
+        trt_result = err(T.choose_backend.nvidia_info_failed, inner=nvidia_result)
+        onnx_cuda_result = err(T.choose_backend.nvidia_info_failed, inner=nvidia_result)
     dml_result = _safe_detect(
         T,
         "ONNX DML",
@@ -63,18 +65,15 @@ def choose_backend(T) -> OpResult[BackendChoice]:
         detect_ncnn_availability,
     )
 
+    # CPU 名称只用于展示，读取失败时 value 为 None
+    cpu_name = get_cpu_name().value
+
     availability = {
         "trt": _has_available_gpu(trt_result),
         "onnx_cuda": _has_available_gpu(onnx_cuda_result),
         "onnx_dml": _has_available_gpu(dml_result),
         "ncnn": _has_available_gpu(ncnn_result),
         "onnx_cpu": True,
-    }
-    reasons = {
-        "trt": _get_backend_error(T, trt_result),
-        "onnx_cuda": _get_backend_error(T, onnx_cuda_result),
-        "onnx_dml": _get_backend_error(T, dml_result),
-        "ncnn": _get_backend_error(T, ncnn_result),
     }
 
     _print_summary(
@@ -83,17 +82,10 @@ def choose_backend(T) -> OpResult[BackendChoice]:
         onnx_cuda_result,
         dml_result,
         ncnn_result,
-        availability,
-        reasons,
+        cpu_name,
     )
 
-    backend_result = _ask_backend(T, availability)
-    if not backend_result.is_ok:
-        return backend_result
-
-    backend = backend_result.value
-    if backend is None:
-        return err(T.choose_backend.backend_selection_failed)
+    backend = _ask_backend(T, availability)
     if backend == "onnx_cuda":
         config_result = _choose_onnx_cuda_config(T, onnx_cuda_result)
         if not config_result.is_ok:
@@ -133,24 +125,15 @@ def _safe_detect(
 
 
 def _has_available_gpu(result: OpResult[Any]) -> bool:
-    if not result.is_ok or result.value is None:
-        return False
-    return any(item.is_available for item in result.value)
+    return result.is_ok and any(
+        item.is_available for item in result.value or ()
+    )
 
 
 def _get_backend_error(T, result: OpResult[Any]) -> str | None:
-    if result.is_ok:
-        if result.value:
-            unavailable_reasons = [
-                item.reason
-                for item in result.value
-                if not item.is_available and item.reason
-            ]
-            if unavailable_reasons:
-                return T.choose_backend.no_available_gpu
-            return None
-        return T.choose_backend.no_gpu_detected
-    return result.error_msg or T.choose_backend.unknown_detection_error
+    if not result.is_ok:
+        return result.error_msg or T.choose_backend.unknown_detection_error
+    return None if result.value else T.choose_backend.no_gpu_detected
 
 
 def _print_summary(
@@ -159,108 +142,38 @@ def _print_summary(
     onnx_cuda_result: OpResult[Any],
     dml_result: OpResult[Any],
     ncnn_result: OpResult[Any],
-    availability: dict[str, bool],
-    reasons: dict[str, str | None],
+    cpu_name: str | None,
 ) -> None:
     print("\n-----\n")
     print(T.choose_backend.summary_title)
     print()
 
-    _print_backend_status(
-        T,
-        T.choose_backend.trt_backend,
-        availability["trt"],
-        reasons["trt"] if not availability["trt"] else None,
-    )
-    _print_gpu_results(T, trt_result, "trt")
+    sections = [
+        (T.choose_backend.trt_backend, trt_result),
+        (T.choose_backend.onnx_cuda_backend, onnx_cuda_result),
+        (T.choose_backend.onnx_dml_backend, dml_result),
+        (T.choose_backend.ncnn_backend, ncnn_result),
+    ]
 
-    _print_backend_status(
-        T,
-        T.choose_backend.onnx_cuda_backend,
-        availability["onnx_cuda"],
-        reasons["onnx_cuda"] if not availability["onnx_cuda"] else None,
-    )
-    _print_gpu_results(T, onnx_cuda_result, "onnx_cuda")
+    for backend_name, result in sections:
+        gpus = result.value if result.is_ok else None
+        for line in render_backend_block(
+            T.choose_backend,
+            backend_name,
+            _get_backend_error(T, result),
+            gpus,
+        ):
+            print(yellow(line.text) if line.is_warning else line.text)
+        print()
 
-    _print_backend_status(
-        T,
-        T.choose_backend.onnx_dml_backend,
-        availability["onnx_dml"],
-        reasons["onnx_dml"] if not availability["onnx_dml"] else None,
-    )
-    _print_gpu_results(T, dml_result, "onnx_dml")
-
-    _print_backend_status(
-        T,
-        T.choose_backend.ncnn_backend,
-        availability["ncnn"],
-        reasons["ncnn"] if not availability["ncnn"] else None,
-    )
-    _print_gpu_results(T, ncnn_result, "ncnn")
-
-    _print_backend_status(
-        T,
-        T.choose_backend.onnx_cpu_backend,
-        availability["onnx_cpu"],
-        None,
-    )
-
-
-def _print_backend_status(
-    T, backend_name: str, is_available: bool, reason: str | None
-) -> None:
-    status = (
-        T.choose_backend.available if is_available else T.choose_backend.unavailable
-    )
-    print(T.choose_backend.backend_status.format(backend=backend_name, status=status))
-    if reason:
-        print(T.choose_backend.backend_reason.format(reason=reason))
-
-
-def _print_gpu_results(T, result: OpResult[Any], backend: str) -> None:
-    if not result.is_ok or result.value is None:
-        return
-
-    for index, gpu in enumerate(result.value):
-        if backend in {"trt", "onnx_cuda"}:
-            details = T.choose_backend.nvidia_gpu_details.format(
-                vram=_format_vram(gpu.vram_mib),
-                compute_cap=_format_compute_cap(gpu.compute_capability),
-                driver=_format_driver(gpu.driver_version),
-            )
-        else:
-            details = ""
-
-        status = T.choose_backend.available
-        if not gpu.is_available:
-            status = T.choose_backend.gpu_unavailable.format(reason=gpu.reason)
-        print(
-            T.choose_backend.gpu_status.format(
-                index=index,
-                gpu_name=gpu.gpu_name,
-                details=details,
-                status=status,
-            )
-        )
-
-
-def _format_vram(vram_mib: int) -> str:
-    text = f"{vram_mib / 1024:.1f}"
-    return text.removesuffix(".0")
-
-
-def _format_compute_cap(compute_capability: tuple[int, int]) -> str:
-    return f"{compute_capability[0]}.{compute_capability[1]}"
-
-
-def _format_driver(driver_version: tuple[int, int]) -> str:
-    return f"{driver_version[0]}.{driver_version[1]}"
+    for line in render_cpu_block(T.choose_backend, cpu_name):
+        print(line.text)
 
 
 def _ask_backend(
     T,
     availability: dict[str, bool],
-) -> OpResult[str]:
+) -> str:
     backend_order = ["trt", "onnx_cuda", "onnx_dml", "ncnn", "onnx_cpu"]
     labels = {
         "trt": T.choose_backend.trt_backend,
@@ -290,7 +203,20 @@ def _ask_backend(
     if selected == -1:
         sys.exit(0)
 
-    return ok(selectable[selected])
+    return selectable[selected]
+
+
+def format_vram(vram_mib: int) -> str:
+    text = f"{vram_mib / 1024:.1f}"
+    return text.removesuffix(".0")
+
+
+def format_compute_cap(compute_capability: tuple[int, int]) -> str:
+    return f"{compute_capability[0]}.{compute_capability[1]}"
+
+
+def format_driver(driver_version: tuple[int, int]) -> str:
+    return f"{driver_version[0]}.{driver_version[1]:02d}"
 
 
 def _choose_tensorrt_config(
@@ -317,9 +243,9 @@ def _choose_tensorrt_config(
     options = [
         T.choose_backend.trt_gpu_option.format(
             gpu_name=gpu.gpu_name,
-            vram=_format_vram(gpu.vram_mib),
-            compute_cap=_format_compute_cap(gpu.compute_capability),
-            driver=_format_driver(gpu.driver_version),
+            vram=format_vram(gpu.vram_mib),
+            compute_cap=format_compute_cap(gpu.compute_capability),
+            driver=format_driver(gpu.driver_version),
         )
         for gpu in candidates
     ]
@@ -358,9 +284,9 @@ def _choose_onnx_cuda_config(
     options = [
         T.choose_backend.onnx_cuda_gpu_option.format(
             gpu_name=gpu.gpu_name,
-            vram=_format_vram(gpu.vram_mib),
-            compute_cap=_format_compute_cap(gpu.compute_capability),
-            driver=_format_driver(gpu.driver_version),
+            vram=format_vram(gpu.vram_mib),
+            compute_cap=format_compute_cap(gpu.compute_capability),
+            driver=format_driver(gpu.driver_version),
         )
         for gpu in candidates
     ]

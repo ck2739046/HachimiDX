@@ -89,8 +89,8 @@ def _check_gpu(
     if not compute_compatible:
         minimum = onnx_cuda_config_list[-1].compute_capability
         return None, T.detect_onnx_cuda.low_compute_cap.format(
-            compute_cap=f"sm {compute_capability[0]}.{compute_capability[1]}",
-            min_compute_cap=f"sm {minimum[0]}.{minimum[1]}",
+            compute_cap=f"{compute_capability[0]}.{compute_capability[1]}",
+            min_compute_cap=f"{minimum[0]}.{minimum[1]}",
         )
 
     for config in compute_compatible:
@@ -99,6 +99,6 @@ def _check_gpu(
 
     minimum_driver = compute_compatible[-1].win_driver_ver
     return None, T.detect_onnx_cuda.invalid_driver_version.format(
-        driver_version=f"{driver_version[0]}.{driver_version[1]}",
-        min_driver_version=f"{minimum_driver[0]}.{minimum_driver[1]}",
+        driver_version=f"{driver_version[0]}.{driver_version[1]:02d}",
+        min_driver_version=f"{minimum_driver[0]}.{minimum_driver[1]:02d}",
     )

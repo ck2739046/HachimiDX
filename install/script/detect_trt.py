@@ -94,10 +94,10 @@ def detect_trt_availability(
     if gpus is None:
         result = get_nvidia_gpu_info()
         if not result.is_ok:
-            return err("Failed to get nvidia gpu info.", inner=result)
+            return err(T.detect_trt.nvidia_info_failed, inner=result)
         gpus = result.value
     if gpus is None:
-        return err("NVIDIA GPU detection did not contain a value.")
+        return err(T.detect_trt.gpu_list_empty)
 
     detections = []
     for gpu in gpus:
@@ -153,8 +153,8 @@ def _check_gpu(
     if target_config is None:
         # 计算能力低于最低配置
         return None, T.detect_trt.low_compute_cap.format(
-            compute_cap=f"sm {compute_cap[0]}.{compute_cap[1]}",
-            min_compute_cap=f"sm {tensorrt_config_list[-1].compute_capability[0]}.{tensorrt_config_list[-1].compute_capability[1]}",
+            compute_cap=f"{compute_cap[0]}.{compute_cap[1]}",
+            min_compute_cap=f"{tensorrt_config_list[-1].compute_capability[0]}.{tensorrt_config_list[-1].compute_capability[1]}",
         )
 
     # 驱动版本不达标：不允许回退到其他区间，直接判为不可用
