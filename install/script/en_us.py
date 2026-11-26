@@ -26,30 +26,20 @@ ask_language = SN(
 
 
 main_menu = SN(
-    prompt="""
-Please select:
-
-1. Install HachimiDX (Default)
-2. Reinstall model inference backend
-3. Exit
-
-If you are not sure what option 2 does, do not select it.
-""",
-    defaulting="Defaulting to HachimiDX installation.",
+    pre_text="Please select:",
+    options=["Install HachimiDX", "Reinstall inference backend"],
 )
 
 
 reinstall_backend = SN(
-    prompt="""
-The currently installed backend will be uninstalled, then the installation process will start again.
-Are you sure you want to continue?
-
-1. No (Default)
-2. Yes
+    pre_text="""
+The installed inference backend will be removed and reinstalled.
+Continue?
 """,
+    options=["No", "Yes"],
     abort="Canceled. No changes were made.",
-    start_uninstall="Uninstalling the current backend...",
-    uninstall_done="Uninstallation completed.",
+    start_uninstall="Uninstalling the current inference backend...",
+    uninstall_done="Backend uninstalled.",
 )
 
 
@@ -88,32 +78,20 @@ model_backend_reminder = SN(
 
 
 open_hachimidx = SN(
-    prompt="""
-Launch HachimiDX now?
-
-1. Yes (default)
-2. No
-3. Exit
-""",
-    defaulting="Defaulting to Yes.",
+    pre_text="Launch HachimiDX now?",
+    options=["Yes", "No"],
     launching="Launching HachimiDX...",
-    not_found="HachimiDX.exe not found, launch failed.",
+    not_found="HachimiDX.exe not found. Launch failed.",
 )
 
 
 ask_use_pypi_mirror = SN(
-    prompt="""
-PyPI mirrors can significantly speed up downloads and installations in China.
-Do you want to use a PyPI mirror?
+    pre_text="""
+PyPI mirrors speed up downloads. Enable?
 
-If you are in mainland China, it is highly recommended to choose \"Yes\".
-If you are in other regions, please choose \"No\".
-
-1. Yes (Default)
-2. No
-3. Exit
+Recommended only in mainland China; not recommended elsewhere.
 """,
-    defaulting="Defaulting to Yes.",
+    options=["Yes", "No"],
 )
 
 

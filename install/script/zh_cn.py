@@ -26,30 +26,22 @@ ask_language = SN(
 
 
 main_menu = SN(
-    prompt="""
+    pre_text="""
 请选择：
-
-1. 安装 HachimiDX (默认)
-2. 重新安装模型推理后端
-3. 退出
-
-如果你不清楚选项 2 是什么，请不要选择此选项。
 """,
-    defaulting="默认选择安装 HachimiDX。",
+    options=["安装 HachimiDX", "重新安装推理后端"],
 )
 
 
 reinstall_backend = SN(
-    prompt="""
-即将卸载当前已安装的后端，再重新进入安装流程。
-你确定要继续吗？
-
-1. 否 (默认)
-2. 是
+    pre_text="""
+即将卸载并重新安装当前推理后端。
+是否继续？
 """,
+    options=["否", "是"],
     abort="已取消，未做任何更改。",
-    start_uninstall="正在卸载当前后端...",
-    uninstall_done="卸载完成。",
+    start_uninstall="正在卸载当前推理后端...",
+    uninstall_done="推理后端已卸载。",
 )
 
 
@@ -88,32 +80,20 @@ model_backend_reminder = SN(
 
 
 open_hachimidx = SN(
-    prompt="""
-是否立即启动 HachimiDX?
-
-1. 是 (默认)
-2. 否
-3. 退出
-""",
-    defaulting="默认选择「是」。",
+    pre_text="是否立即启动 HachimiDX？",
+    options=["是", "否"],
     launching="正在启动 HachimiDX...",
     not_found="未找到 HachimiDX.exe，启动失败。",
 )
 
 
 ask_use_pypi_mirror = SN(
-    prompt="""
-PyPI 镜像可以显著加速国内的下载和安装。
-你是否想使用 PyPI 镜像?
+    pre_text="""
+PyPI 镜像可加速下载，是否启用？
 
-如果你在中国大陆，强烈建议选择"是"。
-如果你在其他地区，请选择"否"。
-
-1. 是 (默认)
-2. 否
-3. 退出
+仅在中国大陆推荐启用，其他地区不推荐。
 """,
-    defaulting="默认选择「是」。",
+    options=["是", "否"],
 )
 
 

@@ -12,12 +12,10 @@ from .color import (
     cyan,
     get_separator,
     green,
-    hint,
-    note_on_hint,
     red,
     yellow,
 )
-from .console_input import choose_language
+from .console_input import choose, choose_language
 from .detect_onnx_cuda import onnx_cuda_config
 from .detect_trt import tensorrt_config
 from .download_legacy_trt import install_legacy_tensorrt, remove_legacy_tensorrt_runtime
@@ -151,29 +149,23 @@ def main():
                 sys.exit(1)
         else:
             # 完整版有安装、重装后端、退出选项
-            print("\n-----")
-            choice = ask(T.main_menu.prompt + hint(T.input_hint))
-            if choice == "1":
-                result = install()
-                if not result.is_ok:
-                    print(red(print_op_result(result)))
-                    sys.exit(1)
-
-            elif choice == "2":
-                result = reinstall_backend()
-                if not result.is_ok:
-                    print(red(print_op_result(result)))
-                    sys.exit(1)
-
-            elif choice == "3":
+            choice = choose(
+                T=T,
+                options=T.main_menu.options,
+                default_index=0,
+                pre_text=T.main_menu.pre_text,
+            )
+            if choice == -1:
                 sys.exit(0)
 
-            else:
-                print(note_on_hint(yellow(T.input_hint), T.main_menu.defaulting))
+            if choice == 0:
                 result = install()
-                if not result.is_ok:
-                    print(red(print_op_result(result)))
-                    sys.exit(1)
+            else:
+                result = reinstall_backend()
+
+            if not result.is_ok:
+                print(red(print_op_result(result)))
+                sys.exit(1)
 
     except KeyboardInterrupt:
         print("\n" + yellow("KeyboardInterrupt detected, exiting..."))
@@ -189,9 +181,15 @@ def main():
 def reinstall_backend() -> OpResult[None]:
 
     # 确认
-    print("\n-----")
-    confirm = ask(T.reinstall_backend.prompt + hint(T.input_hint))
-    if confirm != "2":
+    choice = choose(
+        T=T,
+        options=T.reinstall_backend.options,
+        default_index=0,
+        pre_text=T.reinstall_backend.pre_text,
+    )
+    if choice == -1:
+        sys.exit(0)
+    if choice == 0:
         print(T.reinstall_backend.abort)
         return ok()
 
@@ -363,17 +361,15 @@ def install(is_reinstall: bool = False) -> OpResult[None]:
 
 def ask_use_pypi_mirror():
     global USE_PyPI_Mirror
-    print("\n-----")
-    use_mirror = ask(T.ask_use_pypi_mirror.prompt + hint(T.input_hint))
-    if use_mirror == "1":
-        USE_PyPI_Mirror = True
-    elif use_mirror == "2":
-        USE_PyPI_Mirror = False
-    elif use_mirror == "3":
+    choice = choose(
+        T=T,
+        options=T.ask_use_pypi_mirror.options,
+        default_index=0,
+        pre_text=T.ask_use_pypi_mirror.pre_text,
+    )
+    if choice == -1:
         sys.exit(0)
-    else:
-        print(note_on_hint(yellow(T.input_hint), T.ask_use_pypi_mirror.defaulting))
-        USE_PyPI_Mirror = True
+    USE_PyPI_Mirror = choice == 0
 
 
 def install_pytorch(
@@ -691,16 +687,16 @@ def print_model_backend_reminder(backend: str, is_reinstall: bool) -> None:
 
 
 def ask_open_hachimidx() -> None:
-    print("\n-----")
-    is_launch = ask(T.open_hachimidx.prompt + hint(T.input_hint))
-    if is_launch == "1":
-        pass
-    elif is_launch == "2":
-        return
-    elif is_launch == "3":
+    choice = choose(
+        T=T,
+        options=T.open_hachimidx.options,
+        default_index=0,
+        pre_text=T.open_hachimidx.pre_text,
+    )
+    if choice == -1:
         sys.exit(0)
-    else:
-        print(note_on_hint(yellow(T.input_hint), T.open_hachimidx.defaulting))
+    if choice == 1:
+        return
     # 启动 HachimiDX
     print("\n-----\n")
     exe = ROOT / "HachimiDX.exe"
