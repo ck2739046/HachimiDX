@@ -199,11 +199,13 @@ def reinstall_backend() -> OpResult[None]:
         print(T.reinstall_backend.abort)
         return ok()
 
-    # 1. 撤销 Ultralytics DirectML 修改
+    # 1. 撤销 Ultralytics DirectML 修改（失败只警告）
     result = modify_ultralytics_for_dml(recover=True)
     if not result.is_ok:
-        msg = "Failed to recover Ultralytics from DirectML modification."
-        return err(msg, inner=result)
+        print("\n-----\n")
+        print(yellow("Warning: Failed to recover Ultralytics."))
+        print()
+        print(print_op_result(result))
 
     # 2. 删除相关库
     print(f"\n-----\n\n{cyan(T.reinstall_backend.start_uninstall)}\n")
