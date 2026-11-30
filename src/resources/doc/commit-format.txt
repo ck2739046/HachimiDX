@@ -1,0 +1,42 @@
+feat      新增能力：用户或外部能感知到的新行为。
+          例：feat(app): 记忆窗口最大化状态
+          例：feat(install): 新增安装结果交接文件
+
+fix       修复错误行为：用户或外部能感知到"原来错了，现在对了"。
+          例：fix(install): 错误分支返回退出码 1
+          例：fix(locales): 修正 detect 被误翻译成"检测"
+
+refactor  重构：对外可观测行为不变，只动代码结构。
+          改名、抽函数、换实现、删兼容分支都属于这一类。
+          内部行为有小变化但对外不可见时也放这里，body 写明差异。
+          例：refactor(launcher): 合并重复的启动参数解析
+
+perf      性能优化：行为不变，只是更快或更省内存。
+          没有耗时数据就别用 perf，"优化实现"通常其实是 refactor。
+          例：perf(auto_rechart.detect): 解码结果改用共享内存传递
+
+style     格式调整：只动空白、引号、换行、import 排序。
+          判据：revert 后产物与行为完全等价，只是换了排版。
+          ruff format 与 ruff --fix 的自动修复统一归这里。
+          例：style: 应用 ruff 格式化
+          例：style(src): 修复 ruff 报错（第 2 部分）
+
+docs      只动文档与注释：.md、txt、代码注释，不含界面文案。
+          例：docs: 补充 update.json 字段说明
+
+test      只动测试。
+          例：test: 覆盖区域判定方法的边界情况
+
+build     构建、依赖、打包、发布流程。
+          version.json、构建脚本、依赖版本、exe 打包都算。
+          例：build: 引入 ruff 作为格式化与检查工具
+          例：build(deps): 升级 PySide6 到 6.6.2
+
+chore     周边杂活：版本号、删死代码、脚本微调、翻译补全。
+          判据：与功能无关的项目维护，允许影响产物（版本号/依赖）。
+          例：chore: 删除无用的 __all__
+          例：chore(release): v1.6.5   ← 版本号提交固定用这个
+
+revert    回滚。subject 写被回滚提交的 subject。
+          例：revert: feat(app): 记忆窗口最大化状态
+          body 必须写：This reverts commit <sha>.
