@@ -6,11 +6,11 @@ import traceback
 
 # 允许 start/continue 指令中的时间，与自身的 last_position 相差一定时间
 # 如果超过允许的误差值，则执行 setPosition 以校正播放位置
-_TIME_TOLERANCE_SEC = 0.03
+_TIME_TOLERANCE_SEC = 0.001
 
 # 用户在 majdataedit 拖动音频条调整进度的时候会在短时间产生大量 setPosition 指令
 # 设置防抖，超过此时间间隔没有收到新的 setPosition 指令时，才发送最后一个 setPosition 指令到 UI 线程
-_DEBOUNCE_SEC = 0.06
+_DEBOUNCE_SEC = 0.003
 
 # 本程序监听的 UDP 端口
 _PORT = 8014
