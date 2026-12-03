@@ -234,7 +234,7 @@ class MajdataSession(QObject):
         self._poll_timer.stop()
 
         # 1) 暂停 view，关闭 edit
-        stop_majdata(exit=True)
+        MajdataCommandClient.get_instance().send_exit()
 
         # 2) 非阻塞轮询 MajdataEdit 退出，超时强制杀掉
         self._shutdown_started_at = time.time()
@@ -285,13 +285,3 @@ class MajdataSession(QObject):
         if self._restart_pending:
             self._restart_pending = False
             QTimer.singleShot(0, self.start)
-
-
-# static method
-def stop_majdata(exit=False) -> None:
-    """请求 Edit-Neo 复位或退出"""
-    client = MajdataCommandClient.get_instance()
-    if exit:
-        client.send_exit()
-    else:
-        client.send_reset()

@@ -701,9 +701,7 @@ en_US:
     majdata_page:
       ui_select_song_button: "Select Song"
       ui_load_button: "Load"
-      ui_reset_maj: "Reset"
       ui_restart_maj: "Restart"
-      ui_reset_maj_tooltip: "Return to the initial state with nothing loaded"
       ui_restart_maj_tooltip: "Close and reopen Majdata"
       ui_song_help: |
         Program will look for three types of files:

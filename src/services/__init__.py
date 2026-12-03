@@ -17,7 +17,6 @@ _LAZY_MAP: dict[str, str] = {
     "I18nManage": ".i18n_manage",
     # majdata
     "MajdataSession": ".majdata_session",
-    "stop_majdata": ".majdata_session",
     "VideoSyncServer": ".majdata_sync_server",
     "MajdataCommandClient": ".majdata_command_client",
     # 聚合入口

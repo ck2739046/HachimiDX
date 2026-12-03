@@ -82,8 +82,5 @@ class MajdataCommandClient:
             payload["pv"] = pv
         self._send_command_bg(payload)
 
-    def send_reset(self) -> None:
-        self._send_command_bg({"type": "reset"})
-
     def send_exit(self) -> None:
         self._send_command_bg({"type": "exit"})

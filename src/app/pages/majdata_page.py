@@ -13,7 +13,7 @@ from PyQt6.QtCore import QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QWindow
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
-from src.services import MajdataCommandClient, stop_majdata
+from src.services import MajdataCommandClient
 
 from ..ui_style import UI_Style
 from ..widgets import (
@@ -125,13 +125,11 @@ class MajdataPage(QWidget):
         load_btn = create_split_drop_button(
             i18n.t("app.majdata_page.ui_load_button"),
             [
-                i18n.t("app.majdata_page.ui_reset_maj"),
                 i18n.t("app.majdata_page.ui_restart_maj"),
             ],
             width=70,
             show_tooltip=True,
             item_tooltips=[
-                i18n.t("app.majdata_page.ui_reset_maj_tooltip"),
                 i18n.t("app.majdata_page.ui_restart_maj_tooltip"),
             ],
         )
@@ -263,25 +261,7 @@ class MajdataPage(QWidget):
     @pyqtSlot(int, str)
     def _on_load_menu_triggered(self, row: int, text: str) -> None:
         if row == 0:
-            self.reset_majdataview()
-        elif row == 1:
             self.restart_requested.emit()
-
-    def reset_majdataview(self) -> None:
-
-        # 1. Reset video player
-        self.unload_video()
-
-        # 2. Stop majdata
-        stop_majdata()
-
-        # 3. Clear comboboxes
-        self._maidata_combo.clear()
-        self._track_combo.clear()
-        self._video_combo.clear()
-
-        # 4. Reset selected song path
-        self._selected_song_path = None
 
     def unload_video(self) -> None:
         if self._media_player is not None:
