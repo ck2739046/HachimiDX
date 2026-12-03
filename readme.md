@@ -119,9 +119,8 @@ All training data was collected in-house: a [Mod](archive/yolo-train/mod_dump_no
 
 ### 3. Obtain MajdataX
 
-Compile [MajdataEdit-Neo](https://github.com/ck2739046/MajdataEdit-Neo/tree/HachimiDX) and [MajdataViewX](https://github.com/ck2739046/MajdataViewX/tree/HachimiDX), then place the outputs into `src/resources/majdatax/`.
-
-> *Obtain `SFX` and `Skin` from other sources and put them in the same folder.*
+Compile [MajdataEdit NeoX](https://github.com/ck2739046/MajdataEdit-NeoX/tree/HachimiDX) and place its output into `src/resources/MajdataEdit/`.<br>
+Compile [MajdataViewX](https://github.com/ck2739046/MajdataViewX/tree/HachimiDX) and place its output into `src/resources/MajdataView/`.
 
 ### 4. Obtain BPM-Measurer
 

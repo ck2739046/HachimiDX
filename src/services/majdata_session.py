@@ -81,17 +81,17 @@ class MajdataSession(QObject):
         majdataview_exe = PathManage.MajdataView_EXE_PATH
         majdataedit_exe = PathManage.MajdataEdit_EXE_PATH
 
-        working_dir = str(majdataedit_exe.parent)
-
+        # View/Edit 各自使用自己的目录作 CWD；
+        # Edit 会从 ../MajdataView 找播放器与 ffmpeg 库，因此两者必须保持同级。
         self._majdataview_proc = QProcess(self)
-        self._majdataview_proc.setWorkingDirectory(working_dir)
+        self._majdataview_proc.setWorkingDirectory(str(majdataview_exe.parent))
         self._majdataview_proc.setProcessChannelMode(
             QProcess.ProcessChannelMode.MergedChannels
         )
         self._majdataview_proc.setProgram(str(majdataview_exe))
 
         self._majdataedit_proc = QProcess(self)
-        self._majdataedit_proc.setWorkingDirectory(working_dir)
+        self._majdataedit_proc.setWorkingDirectory(str(majdataedit_exe.parent))
         self._majdataedit_proc.setProcessChannelMode(
             QProcess.ProcessChannelMode.MergedChannels
         )
@@ -207,7 +207,7 @@ class MajdataSession(QObject):
         if self._majdataview_hwnd is None:
             self._majdataview_hwnd = _find_hwnd("MajdataViewX", mode="exact")
         if self._majdataedit_hwnd is None:
-            self._majdataedit_hwnd = _find_hwnd("MajdataEdit Neo v", mode="startswith")
+            self._majdataedit_hwnd = _find_hwnd("MajdataEdit-NeoX", mode="startswith")
 
         if self._majdataview_hwnd is not None and self._majdataedit_hwnd is not None:
             self._poll_timer.stop()

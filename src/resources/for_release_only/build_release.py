@@ -120,9 +120,13 @@ def copy_app_resources(release_dir: Path) -> None:
     extract_with_bandizip(ffmpeg_path, ffmpeg_target_path, mode="dir")
 
     # 复制 majdata
-    majdata_dir = FOR_RELEASE_ONLY_DIR / "majdatax"
-    majdata_target_path = release_dir / "src" / "resources" / "majdatax"
-    copy_to_release(release_dir, majdata_dir, majdata_target_path)
+    for majdata_dir_name in ("MajdataView", "MajdataEdit"):
+        majdata_target_path = release_dir / "src" / "resources" / majdata_dir_name
+        copy_to_release(
+            release_dir,
+            FOR_RELEASE_ONLY_DIR / majdata_dir_name,
+            majdata_target_path,
+        )
 
     # 复制 BPM-Measurer
     bpm_measurer_dir = FOR_RELEASE_ONLY_DIR / "BPM-Measurer"

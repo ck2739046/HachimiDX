@@ -66,7 +66,7 @@ def shutdown_majdata() -> None:
     _force_kill_process_by_name("MajdataViewX.exe")
 
     # 2) Then kill MajdataEdit (force)
-    _force_kill_process_by_name("MajdataEdit-Neo.exe")
+    _force_kill_process_by_name("MajdataEdit_NeoX.Desktop.exe")
 
 
 def _parent_alive(pid: int, expected_create_time: float) -> bool:

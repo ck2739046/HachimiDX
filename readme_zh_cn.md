@@ -121,9 +121,8 @@
 
 ### 3. 获取 MajdataX
 
-编译 [MajdataEdit-Neo](https://github.com/ck2739046/MajdataEdit-Neo/tree/HachimiDX) 和 [MajdataViewX](https://github.com/ck2739046/MajdataViewX/tree/HachimiDX)，将编译输出放入 `src/resources/majdatax/`。
-
-> *请自行从其他渠道获取 `SFX` 和 `Skin`，放入同一文件夹中。*
+编译 [MajdataEdit NeoX](https://github.com/ck2739046/MajdataEdit-NeoX/tree/HachimiDX)，输出放入 `src/resources/MajdataEdit/`。<br>
+编译 [MajdataViewX](https://github.com/ck2739046/MajdataViewX/tree/HachimiDX)，输出放入 `src/resources/MajdataView/`。
 
 ### 4. 获取 BPM-Measurer
 
