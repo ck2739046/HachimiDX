@@ -690,8 +690,10 @@ zh_CN:
     majdata_page:
       ui_select_song_button: "选择歌曲"
       ui_load_button: "加载"
-      ui_restart_maj: "重启"
-      ui_restart_maj_tooltip: "关闭 Majdata 后重新打开"
+      ui_unload_video: "卸载视频"
+      ui_unload_video_tooltip: "卸载左下角视频播放器中的视频"
+      ui_restart_maj: "重启 Maj"
+      ui_restart_maj_tooltip: "关闭并重启 Majdata"
       ui_song_help: |
         程序会查找三类文件:
 

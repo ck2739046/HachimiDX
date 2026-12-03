@@ -701,6 +701,8 @@ en_US:
     majdata_page:
       ui_select_song_button: "Select Song"
       ui_load_button: "Load"
+      ui_unload_video: "Unload"
+      ui_unload_video_tooltip: "Unload the video in the bottom-left player"
       ui_restart_maj: "Restart"
       ui_restart_maj_tooltip: "Close and reopen Majdata"
       ui_song_help: |

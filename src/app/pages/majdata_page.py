@@ -125,11 +125,13 @@ class MajdataPage(QWidget):
         load_btn = create_split_drop_button(
             i18n.t("app.majdata_page.ui_load_button"),
             [
+                i18n.t("app.majdata_page.ui_unload_video"),
                 i18n.t("app.majdata_page.ui_restart_maj"),
             ],
             width=70,
             show_tooltip=True,
             item_tooltips=[
+                i18n.t("app.majdata_page.ui_unload_video_tooltip"),
                 i18n.t("app.majdata_page.ui_restart_maj_tooltip"),
             ],
         )
@@ -261,6 +263,9 @@ class MajdataPage(QWidget):
     @pyqtSlot(int, str)
     def _on_load_menu_triggered(self, row: int, text: str) -> None:
         if row == 0:
+            # 只卸载本地播放器里的视频，不关闭 Majdata
+            self.unload_video()
+        elif row == 1:
             self.restart_requested.emit()
 
     def unload_video(self) -> None:
