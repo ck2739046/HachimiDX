@@ -922,7 +922,6 @@ en_US:
       ui_check_update_now_button: "Check now"
 
       ui_window_section_title: "Window Settings"
-      ui_default_size_label: "Default window size"
       ui_ui_scale_label: "UI scale"
       ui_remember_window_state_label: "Remember window layout"
       ui_reset_window_state_button: "Reset window"

@@ -909,7 +909,6 @@ zh_CN:
       ui_check_update_now_button: "立即检查"
 
       ui_window_section_title: "窗口设置"
-      ui_default_size_label: "默认窗口尺寸"
       ui_ui_scale_label: "界面缩放"
       ui_remember_window_state_label: "记住窗口布局"
       ui_reset_window_state_button: "重置窗口"

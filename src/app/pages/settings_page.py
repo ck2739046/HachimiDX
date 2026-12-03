@@ -31,7 +31,6 @@ from ..widgets import (
     create_divider,
     create_help_icon,
     create_label,
-    create_line_edit,
     create_outline_button,
     create_slider,
     create_stated_button,
@@ -123,8 +122,6 @@ class SettingsPage(BaseOutputPage):
         self.language_combo_box = None
         self._update_check_in_progress = False
 
-        self.default_width_line_edit = None
-        self.default_height_line_edit = None
         self.ui_scale_slider = None
         self.ui_scale_display = None
         self.remember_window_state_checkbox = None
@@ -140,8 +137,6 @@ class SettingsPage(BaseOutputPage):
             S_Defs.ffmpeg_hw_encoder.key,
             S_Defs.language.key,
             S_Defs.check_update.key,
-            S_Defs.main_app_w_default.key,
-            S_Defs.main_app_h_default.key,
             S_Defs.main_app_ui_scale.key,
             S_Defs.main_app_remember_window_state.key,
         ]
@@ -347,22 +342,6 @@ class SettingsPage(BaseOutputPage):
             create_divider(i18n.t(f"{I18N_Prefix}.ui_window_section_title"))
         )
 
-        self.default_width_line_edit = create_line_edit(length=64, validator="int")
-        self.default_height_line_edit = create_line_edit(length=64, validator="int")
-        self.reset_window_state_button = create_outline_button(
-            i18n.t(f"{I18N_Prefix}.ui_reset_window_state_button")
-        )
-        self.reset_window_state_button.clicked.connect(
-            self._on_reset_window_state_clicked
-        )
-        self._add_row(
-            i18n.t(f"{I18N_Prefix}.ui_default_size_label"),
-            self.default_width_line_edit,
-            create_label("×", color=UI_Style.COLORS["text_secondary"]),
-            self.default_height_line_edit,
-            self.reset_window_state_button,
-        )
-
         self.ui_scale_slider, self.ui_scale_display = create_slider(
             min_val=S_Defs.main_app_ui_scale.constraints["ge"],
             max_val=S_Defs.main_app_ui_scale.constraints["le"],
@@ -378,9 +357,16 @@ class SettingsPage(BaseOutputPage):
         )
 
         self.remember_window_state_checkbox = create_check_box()
+        self.reset_window_state_button = create_outline_button(
+            i18n.t(f"{I18N_Prefix}.ui_reset_window_state_button")
+        )
+        self.reset_window_state_button.clicked.connect(
+            self._on_reset_window_state_clicked
+        )
         self._add_row(
             i18n.t(f"{I18N_Prefix}.ui_remember_window_state_label"),
             self.remember_window_state_checkbox,
+            self.reset_window_state_button,
         )
 
     def _build_actions(self) -> None:
@@ -600,12 +586,6 @@ class SettingsPage(BaseOutputPage):
         )
         self.check_update_checkbox.setChecked(bool(settings[S_Defs.check_update.key]))
 
-        self.default_width_line_edit.setText(
-            str(settings[S_Defs.main_app_w_default.key])
-        )
-        self.default_height_line_edit.setText(
-            str(settings[S_Defs.main_app_h_default.key])
-        )
         self.ui_scale_slider.setValue(int(settings[S_Defs.main_app_ui_scale.key]))
         self.remember_window_state_checkbox.setChecked(
             bool(settings[S_Defs.main_app_remember_window_state.key])
@@ -620,8 +600,6 @@ class SettingsPage(BaseOutputPage):
             S_Defs.ffmpeg_hw_encoder.key: self.ffmpeg_hw_encoder_combo_box.currentText().strip(),
             S_Defs.language.key: str(language_value or S_Defs.language.default),
             S_Defs.check_update.key: self.check_update_checkbox.isChecked(),
-            S_Defs.main_app_w_default.key: self.default_width_line_edit.text().strip(),
-            S_Defs.main_app_h_default.key: self.default_height_line_edit.text().strip(),
             S_Defs.main_app_ui_scale.key: str(self.ui_scale_slider.value()),
             S_Defs.main_app_remember_window_state.key: self.remember_window_state_checkbox.isChecked(),
         }
@@ -749,8 +727,6 @@ class SettingsPage(BaseOutputPage):
             self.check_update_checkbox,
             self.check_update_now_button,
             self.language_combo_box,
-            self.default_width_line_edit,
-            self.default_height_line_edit,
             self.ui_scale_slider,
             self.remember_window_state_checkbox,
             self.reset_window_state_button,
