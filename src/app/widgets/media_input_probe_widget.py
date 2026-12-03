@@ -34,6 +34,7 @@ class MediaInputProbeWidget(QWidget):
 
         # widgets
         self.input_file_path_display_line_edit = None
+        self.probe_result_row = None
         self.probe_result_display_label = None
 
         # data
@@ -87,7 +88,7 @@ class MediaInputProbeWidget(QWidget):
         layout.addLayout(row1_layout)
 
         # Row 2: Probe result
-
+        # 未选择文件时没有可展示的信息，整行默认隐藏，检测成功后再显示
         probe_result_display_prefix = create_label(
             text=i18n.t(f"{I18N_Prefix}.ui_ffprobe_inspect_prefix")
         )
@@ -104,7 +105,12 @@ class MediaInputProbeWidget(QWidget):
         row2_layout.addWidget(probe_result_display_prefix)
         row2_layout.addWidget(probe_result_display_help)
         row2_layout.addWidget(self.probe_result_display_label)
-        layout.addLayout(row2_layout)
+
+        # 用容器包住信息行，方便整体显示/隐藏
+        self.probe_result_row = QWidget()
+        self.probe_result_row.setLayout(row2_layout)
+        self.probe_result_row.setVisible(False)
+        layout.addWidget(self.probe_result_row)
 
     def _on_input_file_selected(self, selected_file_path: str) -> None:
 
@@ -115,6 +121,8 @@ class MediaInputProbeWidget(QWidget):
             self.selected_file_duration = None
             self.selected_file_type = MediaType.UNKNOWN
             self.selected_video_fps = None
+            # 检测失败不展示信息行
+            self.probe_result_row.setVisible(False)
             # emit signal
             error_msg = i18n.t(
                 f"{I18N_Prefix}.warning_ffprobe_inspect_failed",
@@ -145,6 +153,7 @@ class MediaInputProbeWidget(QWidget):
         # 显示检测结果
         display_text = self._build_probe_result_text(ffprobe_result)
         self.probe_result_display_label.setText(display_text)
+        self.probe_result_row.setVisible(True)
         # emit signal
         self.media_loaded.emit("")
 
@@ -176,6 +185,7 @@ class MediaInputProbeWidget(QWidget):
     def reset(self) -> None:
         self.input_file_path_display_line_edit.clear()
         self.probe_result_display_label.clear()
+        self.probe_result_row.setVisible(False)
         self.selected_file_duration = None
         self.selected_file_type = MediaType.UNKNOWN
         self.selected_video_fps = None
@@ -185,3 +195,5 @@ class MediaInputProbeWidget(QWidget):
         self.input_file_path_display_line_edit.setText(path)
         if path:
             self._on_input_file_selected(path)
+        else:
+            self.reset()
