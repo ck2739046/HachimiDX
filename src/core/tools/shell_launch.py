@@ -2,7 +2,11 @@ import subprocess
 from pathlib import Path
 
 
-def launch_console_script(script: Path, work_dir: Path | None = None) -> bool:
+def launch_console_script(
+    script: Path,
+    work_dir: Path | None = None,
+    args: list[str] | None = None,
+) -> bool:
     """
     在独立控制台中启动脚本，并使脚本脱离本进程的进程树。
 
@@ -23,6 +27,8 @@ def launch_console_script(script: Path, work_dir: Path | None = None) -> bool:
             "/d", str(work_dir or script.parent),
             # 真正要执行的命令，显式 cmd /c 承载脚本
             "cmd", "/c", str(script),
+            # 脚本参数原样透传
+            *(args or []),
         ],
         creationflags=subprocess.CREATE_NO_WINDOW,
         stdin=subprocess.DEVNULL,

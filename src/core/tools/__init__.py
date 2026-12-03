@@ -27,6 +27,10 @@ _LAZY_EXPORTS: dict[str, str] = {
     "show_notify_dialog": ".popup_dialog",
     # shell_launch.py
     "launch_console_script": ".shell_launch",
+    # install_script_launch.py
+    "INSTALL_ACTION_INSTALL": ".install_script_launch",
+    "INSTALL_ACTION_REINSTALL_BACKEND": ".install_script_launch",
+    "launch_install_script": ".install_script_launch",
     # native_stream.py
     "OutputStreamDecoder": ".native_stream",
     "strip_ansi": ".native_stream",

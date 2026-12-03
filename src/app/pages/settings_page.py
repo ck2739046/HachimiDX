@@ -10,7 +10,8 @@ from src.core.build_worker_cmd import build_cmd_head_python_exe
 from src.core.schemas.op_result import print_op_result
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.core.tools import (
-    launch_console_script,
+    INSTALL_ACTION_REINSTALL_BACKEND,
+    launch_install_script,
     show_confirm_dialog,
     show_notify_dialog,
 )
@@ -1084,7 +1085,8 @@ class SettingsPage(BaseOutputPage):
         if not confirmed:
             return
 
-        launched = launch_console_script(install_bat)
+        # 传入 reinstall：跳过安装器主菜单，直接重新安装模型推理后端
+        launched = launch_install_script(install_bat, INSTALL_ACTION_REINSTALL_BACKEND)
         if not launched:
             show_notify_dialog(
                 i18n.t(f"{I18N_Prefix}.dialog_title"),

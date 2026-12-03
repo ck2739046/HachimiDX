@@ -892,9 +892,8 @@ en_US:
       ui_open_install_script_button: "Install script"
       ui_open_install_script_confirm_title: "Switch Backend"
       ui_open_install_script_confirm_text: |
-        HachimiDX will be closed first, then the install script will be opened.
-
-        In the install script's main menu, please select "2. Reinstall model inference backend".
+        HachimiDX will be closed first, then the model inference backend
+        installation will start.
 
         Continue?
       warning_install_script_missing: "Install script not found: %{path}"

@@ -32,9 +32,9 @@ logo = """
 
 def prompt_missing_dependencies() -> None:
     """依赖库缺失时弹窗，引导用户先跑安装脚本"""
-    import subprocess
     from tkinter import messagebox
 
+    from src.core.tools import INSTALL_ACTION_INSTALL, launch_install_script
     from src.services import PathManage
 
     install_bat = PathManage.INSTALL_BAT_PATH
@@ -56,10 +56,14 @@ def prompt_missing_dependencies() -> None:
     ):
         return
     # 选 Yes 启动安装脚本
-    subprocess.Popen(
-        ["cmd", "/c", str(install_bat)],
-        creationflags=subprocess.CREATE_NEW_CONSOLE,
-    )
+    # 传入 install：跳过安装器主菜单，直接进入全新安装
+    if not launch_install_script(install_bat, INSTALL_ACTION_INSTALL):
+        messagebox.showerror(
+            "HachimiDX",
+            "启动安装脚本失败，请检查安装包完整性。\n"
+            + "Failed to launch the installation script. "
+            + "Please check the integrity of the installation package.",
+        )
 
 
 def setup_font(app) -> None:
