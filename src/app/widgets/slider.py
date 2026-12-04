@@ -1,5 +1,5 @@
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QCursor, QMouseEvent
+from PyQt6.QtCore import QPointF, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QCursor, QKeyEvent, QMouseEvent, QWheelEvent
 from PyQt6.QtWidgets import QSlider, QStyle, QStyleOptionSlider
 
 from ..ui_style import UI_Style
@@ -9,6 +9,9 @@ from .label import create_label
 # 视觉粗细仍由样式表里的 height 决定，保持不变。
 _GROOVE_HIT_PADDING = 2
 
+# 滚轮滚动会连续触发 wheelEvent，停止滚动这么久后才提交一次，避免每格都写配置。
+_WHEEL_COMMIT_DELAY_MS = 100
+
 
 class _SnapSlider(QSlider):
     """带档位吸附的滑块控件。通过重写 sliderChange 将鼠标拖动值吸附到最近的有效步进。
@@ -16,14 +19,41 @@ class _SnapSlider(QSlider):
     光标约定（样式表不支持 cursor 属性，只能自己按悬停位置切换）：
       - 悬停在滑块本体（小方块）上：张开手，表示可拖拽；拖拽过程中为握拳
       - 悬停在滑条（横条）其余可点击区域上：手型，表示可点击跳转
+
+    `valueCommitted` 只在一次交互结束时发一次（拖动松手 / 键盘松键 / 滚轮 /
+    点击滑条松手），用于即时保存；拖动过程只发常规 `valueChanged`。
+    滚轮因为会连续触发，改为停止滚动 0.1s 后再提交一次。
     """
+
+    valueCommitted = pyqtSignal(int)
+
+    # 会改变滑块值的按键：松键时提交一次，避免按住箭头键连发写入
+    _COMMIT_KEYS = frozenset(
+        {
+            Qt.Key.Key_Left,
+            Qt.Key.Key_Right,
+            Qt.Key.Key_Up,
+            Qt.Key.Key_Down,
+            Qt.Key.Key_PageUp,
+            Qt.Key.Key_PageDown,
+            Qt.Key.Key_Home,
+            Qt.Key.Key_End,
+        }
+    )
 
     def __init__(self, step, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._step = step
         self._dragging_handle = False
+        self._pressed_groove = False
         self._cursor_shape = None
         self.setMouseTracking(True)  # 不按键也要收到 mouseMoveEvent，才能实时切换光标
+
+        # 滚轮提交防抖：单次触发，作为子对象随滑块一起销毁，不会泄漏。
+        self._wheel_commit_timer = QTimer(self)
+        self._wheel_commit_timer.setSingleShot(True)
+        self._wheel_commit_timer.setInterval(_WHEEL_COMMIT_DELAY_MS)
+        self._wheel_commit_timer.timeout.connect(self._on_wheel_commit_timeout)
 
     def sliderChange(self, change):
         if change == QSlider.SliderChange.SliderValueChange:
@@ -79,12 +109,13 @@ class _SnapSlider(QSlider):
             pos = event.position().toPoint()
             if self._handle_rect().contains(pos):
                 self._dragging_handle = True
-            elif self._groove_hit_rect().contains(
-                pos
-            ) and not self._groove_rect().contains(pos):
-                # 落在滑条的扩展可点击区（视觉横条之外的区域）：把纵坐标折算进滑条，
-                # 复用 Qt 原生的“点击滑条跳转”逻辑
-                event = self._clamped_to_groove(event)
+                self._pressed_groove = False
+            elif self._groove_hit_rect().contains(pos):
+                self._pressed_groove = True
+                if not self._groove_rect().contains(pos):
+                    # 落在滑条的扩展可点击区（视觉横条之外的区域）：把纵坐标折算进滑条，
+                    # 复用 Qt 原生的“点击滑条跳转”逻辑
+                    event = self._clamped_to_groove(event)
         super().mousePressEvent(event)
         if event.button() == Qt.MouseButton.LeftButton:
             self._refresh_cursor(event.position().toPoint())
@@ -94,9 +125,32 @@ class _SnapSlider(QSlider):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
+        # 一次鼠标交互结束（拖滑块或点滑条）才提交一次，拖动过程中不提交
+        commit_interaction = self._pressed_groove or self.isSliderDown()
         self._dragging_handle = False
+        self._pressed_groove = False
         super().mouseReleaseEvent(event)
         self._refresh_cursor(event.position().toPoint())
+        if commit_interaction and event.button() == Qt.MouseButton.LeftButton:
+            self._emit_value_committed()
+
+    def keyReleaseEvent(self, event: QKeyEvent):
+        super().keyReleaseEvent(event)
+        if event.key() in self._COMMIT_KEYS:
+            self._emit_value_committed()
+
+    def wheelEvent(self, event: QWheelEvent):
+        super().wheelEvent(event)
+        # 值随滚动实时更新（valueChanged 照常发），提交则等停止滚动后再发一次。
+        self._wheel_commit_timer.start()
+
+    def _on_wheel_commit_timeout(self):
+        self.valueCommitted.emit(self.value())
+
+    def _emit_value_committed(self):
+        # 其他交互已经提交了当前值，取消仍在等待的滚轮提交，避免重复发送。
+        self._wheel_commit_timer.stop()
+        self.valueCommitted.emit(self.value())
 
     def _clamped_to_groove(self, event):
         """复制一个纵坐标折算到滑条中心的鼠标事件"""
