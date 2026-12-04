@@ -1,25 +1,27 @@
 """install/install.bat 的操作参数与启动封装。"""
 
+from enum import Enum
 from pathlib import Path
 
 from .shell_launch import launch_console_script
 
-# 与 install/script/main.py 的 ACTION_INSTALL / ACTION_REINSTALL_BACKEND 保持一致
-INSTALL_ACTION_INSTALL = "install"
-INSTALL_ACTION_REINSTALL_BACKEND = "reinstall"
 
-_VALID_ACTIONS = (INSTALL_ACTION_INSTALL, INSTALL_ACTION_REINSTALL_BACKEND)
+class InstallAction(Enum):
+    """安装脚本支持的操作。
 
-
-def launch_install_script(script: Path, action: str) -> bool:
+    新增操作时只需在这里加成员，调用方统一使用 ``InstallAction.XXX``，
+    不需要增加新的 import。
     """
-    以指定操作参数启动安装脚本。
 
-      - INSTALL_ACTION_INSTALL：全新安装
-      - INSTALL_ACTION_REINSTALL_BACKEND：重新安装推理后端
+    INSTALL = "install"
+    REINSTALL_BACKEND = "reinstall"
+
+
+def launch_install_script(script: Path, action: InstallAction) -> bool:
+    """以指定操作参数启动安装脚本。
 
     action 无效时不启动任何进程并返回 False。
     """
-    if action not in _VALID_ACTIONS:
+    if not isinstance(action, InstallAction):
         return False
-    return launch_console_script(script, args=[action])
+    return launch_console_script(script, args=[action.value])
