@@ -877,7 +877,7 @@ zh_CN:
       model_status_available: "模型可用"
       model_status_needs_convert: "模型待转换"
       model_status_unavailable: "模型不可用"
-      ui_open_install_script_button: "安装脚本"
+      ui_open_install_script_button: "安装环境"
       ui_open_install_script_confirm_title: "切换后端"
       ui_open_install_script_confirm_text: |
         即将关闭 HachimiDX，然后开始安装模型推理后端。
@@ -940,7 +940,7 @@ zh_CN:
       log_handling_reset_unchanged: "配置保持不变，可以重试"
       log_handling_inference_save_kept: "配置未写入；当前选择保留并标记为未应用，可重新选择设备或再次检查重试"
       log_handling_action_start_failed: "未启动，可以稍后重试"
-      log_handling_check_failed: "请根据上方进程输出排查；必要时点击「安装脚本」重新安装推理后端"
+      log_handling_check_failed: "请根据上方进程输出排查；必要时点击「安装环境」重新安装推理后端"
       log_handling_model_check_failed: "请查看错误详情，必要时重新检查或转换模型"
       log_handling_convert_failed: "请根据上方进程输出排查后重试"
       log_handling_convert_read_failed: "已取消本次转换"

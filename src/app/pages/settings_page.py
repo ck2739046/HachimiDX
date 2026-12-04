@@ -324,7 +324,7 @@ class SettingsPage(BaseOutputPage):
             i18n.t(f"{I18N_Prefix}.ui_check_model_button")
         )
         check_help = create_help_icon(i18n.t(f"{I18N_Prefix}.ui_check_model_tooltip"))
-        self.convert_model_button = create_outline_button(
+        self.convert_model_button = create_stated_button(
             i18n.t(f"{I18N_Prefix}.ui_convert_model_button")
         )
         self.cancel_check_model_button = create_outline_button(
@@ -341,7 +341,7 @@ class SettingsPage(BaseOutputPage):
         self.environment_status_label.setVisible(False)
         self.model_status_label = create_status_pill("", "success")
         self.model_status_label.setVisible(False)
-        self.open_install_script_button = create_outline_button(
+        self.open_install_script_button = create_stated_button(
             i18n.t(f"{I18N_Prefix}.ui_open_install_script_button")
         )
         self.open_install_script_button.setVisible(False)
@@ -444,7 +444,7 @@ class SettingsPage(BaseOutputPage):
 
         self.check_update_checkbox = create_check_box()
         self.check_update_checkbox.toggled.connect(self._on_check_update_toggled)
-        self.check_update_now_button = create_stated_button(
+        self.check_update_now_button = create_outline_button(
             i18n.t(f"{I18N_Prefix}.ui_check_update_now_button")
         )
         self.check_update_now_button.clicked.connect(self._on_check_update_now_clicked)
