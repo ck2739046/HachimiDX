@@ -904,6 +904,7 @@ zh_CN:
       ui_language_label: "语言"
       ui_check_update_label: "每日检查更新"
       ui_check_update_now_button: "立即检查"
+      ui_restart_required_hint: "重启后生效"
 
       ui_window_section_title: "窗口设置"
       ui_ui_scale_label: "界面缩放"

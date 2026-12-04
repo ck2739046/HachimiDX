@@ -157,6 +157,11 @@ class SettingsPage(BaseOutputPage):
         # 程序化设置控件（加载/回滚/自动检测）期间抑制即时保存
         self._applying = False
 
+        # 重启后生效的提示：初始隐藏；写成功后按“运行值 vs 保存值”决定显隐
+        self._runtime_baseline: dict[str, Any] = {}
+        self._restart_hint_armed: set[str] = set()
+        self._restart_hint_labels: dict[str, QLabel] = {}
+
         self._load_keys = [
             S_Defs.model_backend.key,
             S_Defs.inference_device.key,
@@ -291,6 +296,20 @@ class SettingsPage(BaseOutputPage):
         if idx >= 0:
             combo_box.setCurrentIndex(idx)
 
+    def _create_restart_hint(self) -> QLabel:
+        hint = create_label(
+            i18n.t(f"{I18N_Prefix}.ui_restart_required_hint"),
+            color=UI_Style.COLORS["text_secondary"],
+            font_size=12,
+        )
+        hint.setVisible(False)
+        return hint
+
+    def _add_restart_hint(self, key: str) -> QLabel:
+        hint = self._create_restart_hint()
+        self._restart_hint_labels[key] = hint
+        return hint
+
     # ── 模型推理区 ───────────────────────────────────────────────
     def _build_model_section(self) -> None:
         self.model_divider = create_divider(
@@ -417,6 +436,7 @@ class SettingsPage(BaseOutputPage):
         self._add_row(
             i18n.t(f"{I18N_Prefix}.ui_language_label"),
             self.language_combo_box,
+            self._add_restart_hint(S_Defs.language.key),
         )
         self.language_combo_box.currentIndexChanged.connect(
             self._on_language_changed
@@ -453,6 +473,7 @@ class SettingsPage(BaseOutputPage):
             i18n.t(f"{I18N_Prefix}.ui_ui_scale_label"),
             self.ui_scale_slider,
             self.ui_scale_display,
+            self._add_restart_hint(S_Defs.main_app_ui_scale.key),
         )
 
         self.remember_window_state_checkbox = create_check_box()
@@ -595,6 +616,9 @@ class SettingsPage(BaseOutputPage):
         finally:
             self._applying = False
 
+        if initial:
+            self._capture_runtime_baseline()
+        self._update_restart_hints()
         self._sync_ui_state()
 
     def _default_inference_hint(self) -> InferenceHintStatus:
@@ -634,6 +658,30 @@ class SettingsPage(BaseOutputPage):
         self._set_model_status(None)
         self._set_inference_hint(self._default_inference_hint())
 
+    def _capture_runtime_baseline(self) -> None:
+        # 语言以当前实际生效的 locale 为准；读取失败时 saved 只是默认值
+        runtime_language = i18n.get("locale") or self._saved_values.get(
+            S_Defs.language.key
+        )
+        self._runtime_baseline = {
+            S_Defs.language.key: runtime_language,
+            S_Defs.main_app_ui_scale.key: self._saved_values.get(
+                S_Defs.main_app_ui_scale.key,
+                S_Defs.main_app_ui_scale.default,
+            ),
+        }
+
+    def _update_restart_hints(self) -> None:
+        for key, label in self._restart_hint_labels.items():
+            saved = self._saved_values.get(key)
+            baseline = self._runtime_baseline.get(key)
+            label.setVisible(key in self._restart_hint_armed and saved != baseline)
+
+    def _on_item_saved(self, key: str) -> None:
+        if key in self._restart_hint_labels:
+            self._restart_hint_armed.add(key)
+            self._update_restart_hints()
+
     # ── 即时保存 ─────────────────────────────────────────────────
     def _save_item(self, key: str, value) -> bool:
         """定向更新单个配置项；成功静默，失败回滚控件并打印三段。"""
@@ -660,6 +708,7 @@ class SettingsPage(BaseOutputPage):
 
         if result.value is not None:
             self._saved_values[key] = getattr(result.value, key)
+        self._on_item_saved(key)
         return True
 
     def _revert_control(self, key: str) -> None:
@@ -1455,6 +1504,7 @@ class SettingsPage(BaseOutputPage):
                 f"[{datetime.now().astimezone().strftime('%Y-%m-%d %H:%M:%S')}] "
                 + i18n.t(f"{I18N_Prefix}.notice_reset_success")
             )
+            self._restart_hint_armed.update(self._restart_hint_labels.keys())
             self._load_settings_to_ui(initial=False)
         finally:
             self._sync_ui_state()
