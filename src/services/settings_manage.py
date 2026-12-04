@@ -170,12 +170,16 @@ class SettingsManage:
     def reset(cls) -> OpResult[None]:
         """重置配置到默认值：删除配置文件并重新创建"""
         with cls._lock:
-            # 删除现有的配置文件
-            if os.path.exists(SETTINGS_PATH):
-                os.remove(SETTINGS_PATH)
-            # 创建默认配置
-            default_model = SettingsModel()
-            result = cls._save_to_file(default_model.model_dump(mode="json"))
+            try:
+                # 删除现有的配置文件
+                if os.path.exists(SETTINGS_PATH):
+                    os.remove(SETTINGS_PATH)
+                # 创建默认配置
+                default_model = SettingsModel()
+                result = cls._save_to_file(default_model.model_dump(mode="json"))
+            except Exception as e:
+                return err("Failed to reset configuration.", error_raw=e)
+
             if not result.is_ok:
                 return err("Failed to reset configuration.", inner=result)
             # 更新内存配置
@@ -231,8 +235,22 @@ class SettingsManage:
                 return err("Error retrieving config snapshot", error_raw=e)
 
     @classmethod
-    def set(cls, key: str, value) -> OpResult[None]:
-        """设置配置项（带校验和持久化）"""
+    def set(cls, key: str, value: Any) -> OpResult[SettingsModel]:
+        """定向更新单个配置项（带校验和持久化）。
+
+        只覆盖 `key` 对应的字段，其余字段从当前内存配置原样带过，不受调用方
+        传参影响。返回校验并归一化后的完整配置快照。
+        """
+        return cls.set_many({key: value})
+
+    @classmethod
+    def set_many(cls, changes: dict[str, Any]) -> OpResult[SettingsModel]:
+        """原子更新一组配置项。
+
+        一次校验、一次写盘、一次内存替换：任何一项校验失败则整体不落盘。
+        返回校验并归一化后的完整配置快照（部分字段可能被 pydantic 归一化，
+        例如 `model_backend` 变化时 `inference_device` 会被校正）。
+        """
         with cls._lock:
             if cls._config is None:
                 init_result = cls.init()
@@ -240,10 +258,13 @@ class SettingsManage:
                     return err(
                         "Failed to initialize settings before set", inner=init_result
                     )
-            # 获取当前配置的副本
+            if not changes:
+                return ok(cls._config)
+
+            # 获取当前配置的副本，只覆盖调用方指定的字段
             current_data = cls._config.model_dump(mode="json")
-            # 更新副本的值
-            current_data[key] = deepcopy(value)
+            for key, value in changes.items():
+                current_data[key] = deepcopy(value)
             # 尝试创建新模型（触发校验）
             result = validate_pydantic(SettingsModel, current_data)
             if result.is_ok:
@@ -256,4 +277,4 @@ class SettingsManage:
                 return err("Failed to save configuration.", inner=result)
             # 更新内存中的配置
             cls._config = new_config
-            return ok()
+            return ok(new_config)
