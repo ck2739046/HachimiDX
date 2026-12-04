@@ -38,7 +38,7 @@ class SettingsConfig_Definitions:
         key="model_backend",
         type="str",
         group="model",
-        default="TensorRT",
+        default=None,
         constraints={
             # 顺序按推理速度从慢到快
             "options": MODEL_BACKEND_OPTIONS,
@@ -80,7 +80,7 @@ class SettingsConfig_Definitions:
         key="inference_device",
         type="str",
         group="model",
-        default="cuda:0",
+        default=None,
         constraints={},
     )
 

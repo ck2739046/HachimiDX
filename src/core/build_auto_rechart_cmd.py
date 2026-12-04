@@ -296,9 +296,22 @@ def _build_inference_args() -> OpResult[list[str]]:
         return err("Failed to read inference settings", inner=settings_result)
     settings = settings_result.value
 
-    model_backend = str(settings[SC_Defs.model_backend.key]).strip()
-    inference_device = settings[SC_Defs.inference_device.key]
+    raw_model_backend = settings[SC_Defs.model_backend.key]
+    raw_inference_device = settings[SC_Defs.inference_device.key]
     inference_device_half = settings[SC_Defs.inference_device_half.key]
+
+    # 推理后端/设备可能是 None，需检查
+    model_backend = (
+        str(raw_model_backend).strip() if raw_model_backend is not None else ""
+    )
+    if not model_backend:
+        return err("未选择推理后端，请先在设置页选择后端并完成检查")
+
+    inference_device = (
+        str(raw_inference_device).strip() if raw_inference_device is not None else ""
+    )
+    if not inference_device:
+        return err("未选择推理设备，请先在设置页完成检查")
 
     if not ModelInferenceManage.is_inference_device_supported_by_backend(
         model_backend,

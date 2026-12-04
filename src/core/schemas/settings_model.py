@@ -12,7 +12,7 @@ from pydantic import (
 )
 
 from .model_inference_config import (
-    normalize_inference_device_for_backend,
+    is_inference_device_supported_by_backend,
     normalize_inference_device_id,
 )
 from .settings_config import (
@@ -47,8 +47,8 @@ class SettingsModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # 模型推理相关
-    model_backend: str = Field(default=S_Defs.model_backend.default)
-    inference_device: str = Field(default=S_Defs.inference_device.default)
+    model_backend: str | None = Field(default=S_Defs.model_backend.default)
+    inference_device: str | None = Field(default=S_Defs.inference_device.default)
     inference_device_half: StrictBool = Field(
         default=S_Defs.inference_device_half.default
     )
@@ -99,7 +99,9 @@ class SettingsModel(BaseModel):
 
     @field_validator("model_backend")
     @classmethod
-    def validate_model_backend_options(cls, v: str) -> str:
+    def validate_model_backend_options(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         allowed = S_Defs.model_backend.constraints["options"]
         if v not in allowed:
             raise ValueError(
@@ -109,7 +111,9 @@ class SettingsModel(BaseModel):
 
     @field_validator("inference_device")
     @classmethod
-    def validate_inference_device_options(cls, v: str) -> str:
+    def validate_inference_device_options(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         normalized = normalize_inference_device_id(v)
         if normalized is None:
             raise ValueError(
@@ -154,8 +158,20 @@ class SettingsModel(BaseModel):
 
     @model_validator(mode="after")
     def sync_inference_device_with_backend(self):
-        self.inference_device = normalize_inference_device_for_backend(
+        # 未选择后端时设备一并置空
+        if self.model_backend is None:
+            self.inference_device = None
+            return self
+        # 后端已选但设备尚未检查/选择：保持空，不替用户编造默认设备
+        if self.inference_device is None:
+            return self
+        # 设备与后端不匹配：清空，由界面提示用户重新检查
+        if not is_inference_device_supported_by_backend(
             self.model_backend,
             self.inference_device,
-        )
+        ):
+            self.inference_device = None
+            return self
+        # 匹配时保持与之前一致的归一化
+        self.inference_device = normalize_inference_device_id(self.inference_device)
         return self
