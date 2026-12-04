@@ -868,22 +868,21 @@ zh_CN:
       ui_convert_model_button: "转换模型"
       ui_cancel_check_model_button: "取消"
       ui_cancel_convert_model_button: "取消"
-      warning_inference_settings_not_ready: "当前推理后端或设备尚未完成有效检查，或模型不可用于当前设备。"
-      ui_status_not_checked: "未检查"
-      ui_status_checking: "检查中…"
-      model_status_not_converted: "模型未转换"
-      model_status_compatible: "模型可用"
-      model_status_error: "模型状态检查失败"
+      ui_inference_not_written: "设置未写入"
+      ui_inference_hint_select_backend: "请选择后端"
+      ui_inference_need_check: "尚未检查"
+      ui_inference_hint_checking: "正在检查…"
       environment_status_available: "环境可用"
       environment_status_unavailable: "环境不可用"
+      model_status_available: "模型可用"
+      model_status_needs_convert: "模型待转换"
+      model_status_unavailable: "模型不可用"
       ui_open_install_script_button: "安装脚本"
       ui_open_install_script_confirm_title: "切换后端"
       ui_open_install_script_confirm_text: |
         即将关闭 HachimiDX，然后开始安装模型推理后端。
 
         是否继续？
-      warning_install_script_missing: "未找到安装脚本: %{path}"
-      warning_install_script_launch_failed: "启动安装脚本失败: %{path}"
 
       ui_ffmpeg_section_title: "FFmpeg"
       ui_ffmpeg_encoder_label: "视频编码器"
@@ -894,12 +893,12 @@ zh_CN:
       ui_auto_detect_hw_help: |
         如果你不知道选哪个，点击此按钮。
 
-        注意：自动检测只会给出推荐并修改下拉框选项，
-              请记得点击「保存」按钮以保存修改。
-      ui_ffmpeg_detect_running: "正在检测…"
-      ui_ffmpeg_detect_recommended: "推荐：%{encoder}"
-      ui_ffmpeg_detect_no_result: "未检测到可用的硬件编码器"
-      ui_ffmpeg_detect_failed: "检测失败，请查看运行日志"
+        注意：自动检测会直接应用推荐结果。
+      ui_ffmpeg_detect_running: "检测中…"
+      ui_ffmpeg_detect_applied: "推荐：%{encoder}（已应用）"
+      ui_ffmpeg_detect_not_applied: "推荐：%{encoder}（未应用）"
+      ui_ffmpeg_detect_no_result: "没有可用的硬件编码器"
+      ui_ffmpeg_detect_failed: "检测失败"
 
       ui_general_section_title: "通用设置"
       ui_language_label: "语言"
@@ -911,7 +910,6 @@ zh_CN:
       ui_remember_window_state_label: "记住窗口布局"
       ui_reset_window_state_button: "重置窗口"
 
-      ui_save_button: "保存"
       ui_reset_button: "恢复默认设置"
 
       ui_reset_confirm_text: "确认将所有设置项重置为默认值吗？"
@@ -920,14 +918,50 @@ zh_CN:
       log_window_state_reset: "已重置窗口尺寸/位置为默认"
       log_window_state_reset_failed: "重置窗口状态失败: %{error}"
 
-      warning_load_failed: "读取设置失败: %{item_key}\n%{error}"
-      warning_save_item_failed: "保存配置项失败: %{item_key}\n%{error}"
-      warning_reset_failed: "重置失败\n%{error}"
-      warning_check_failed: |
-        运行环境检查失败: %{backend}
+      log_title_save_failed: "保存失败：%{item}"
+      log_title_inference_save_failed: "保存失败：模型推理设置"
+      log_title_read_failed: "读取设置失败：%{item}"
+      log_title_reset_failed: "恢复默认设置失败"
+      log_title_reset_window_failed: "重置窗口失败"
+      log_title_action_start_failed: "%{action}启动失败"
+      log_title_check_failed: "运行环境检查失败：%{backend}"
+      log_title_model_check_failed: "模型检查失败"
+      log_title_convert_failed: "模型转换失败：%{backend}"
+      log_title_cancel_failed: "取消任务失败"
+      log_title_check_unavailable: "无法检查"
+      log_title_convert_unavailable: "无法转换模型"
+      log_title_install_missing: "安装脚本不存在"
+      log_title_install_launch_failed: "安装脚本启动失败"
+      log_title_busy: "当前有任务在运行，设置未保存"
+      log_handling_line: "处理：%{handling}"
+      log_handling_save_rolled_back: "已恢复为上次保存的值，可以重试"
+      log_handling_read_reset_default: "该项已重置为默认值，其他设置继续加载"
+      log_handling_reset_unchanged: "配置保持不变，可以重试"
+      log_handling_inference_save_kept: "配置未写入；当前选择保留并标记为未应用，可重新选择设备或再次检查重试"
+      log_handling_action_start_failed: "未启动，可以稍后重试"
+      log_handling_check_failed: "请根据上方进程输出排查；必要时点击「安装脚本」重新安装推理后端"
+      log_handling_model_check_failed: "请查看错误详情，必要时重新检查或转换模型"
+      log_handling_convert_failed: "请根据上方进程输出排查后重试"
+      log_handling_convert_read_failed: "已取消本次转换"
+      log_handling_cancel_failed: "原任务仍在运行，可以稍后再试"
+      log_handling_install_missing: "请重新下载完整安装包"
+      log_handling_install_launch_failed: "请检查安装包完整性或安全软件拦截"
+      log_handling_reset_window_failed: "窗口保持原状，可以重试"
+      log_handling_busy: "等任务结束后再试"
+      log_handling_convert_no_target: "请先选择后端并完成检查、选择推理设备"
+      log_info_preempt_requested: "正在取消当前任务，随后开始%{action}…"
+      log_info_preempted: "已取消旧任务。"
+      log_info_ffmpeg_cancelled: "自动检测已取消"
+      log_info_ffmpeg_no_encoder: "未检测到可用的硬件编码器"
+      log_info_no_devices: "检查完成，但没有解析到可用设备。"
+      log_detail_exit_code: "退出码：%{code}"
+      log_detail_crashed: "进程异常崩溃"
+      log_detail_cancelled: "已取消"
+      log_detail_no_device: "没有可用的推理设备"
+      log_detail_no_backend: "未选择推理后端"
+      log_detail_error: "%{error}"
+      log_detail_current_task: "当前任务：%{task}"
 
-        这可能是因为安装时所选的后端与当前所选的后端不一致。
-        如需切换后端，请点击「安装脚本」按钮重新运行安装脚本。
       warning_model_missing: "模型检查未通过: %{backend}"
       notice_model_missing_instruction: |
         如果尚未执行「转换模型」步骤，可能会触发此错误。
@@ -941,9 +975,6 @@ zh_CN:
       warning_worker_start_failed: "启动进程失败\n%{error}"
       warning_cancel_failed: "取消任务失败\n%{error}"
 
-      notice_save_success: "设置保存成功，部分设置项可能需要重启程序后才能生效"
-      notice_save_failed: "设置保存失败"
-      warning_refresh_failed: "重新读取配置到内存失败: %{error}"
       notice_reset_success: "已重置为默认设置，部分设置项可能需要重启程序后才能生效"
       notice_check_start: "开始检查模型运行环境: backend=%{backend}"
       notice_check_pass: "运行环境检查通过: %{backend}"

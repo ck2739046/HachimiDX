@@ -881,14 +881,15 @@ en_US:
       ui_convert_model_button: "Convert Model"
       ui_cancel_check_model_button: "Cancel"
       ui_cancel_convert_model_button: "Cancel"
-      warning_inference_settings_not_ready: "The selected inference backend or device has not been checked successfully, or the model is unavailable for the current device."
-      ui_status_not_checked: "Not checked"
-      ui_status_checking: "Checking…"
-      model_status_not_converted: "Model not converted"
-      model_status_compatible: "Model ready"
-      model_status_error: "Model status check failed"
+      ui_inference_not_written: "Settings not written"
+      ui_inference_hint_select_backend: "Select a backend"
+      ui_inference_need_check: "Not checked"
+      ui_inference_hint_checking: "Checking…"
       environment_status_available: "Environment ready"
       environment_status_unavailable: "Environment unavailable"
+      model_status_available: "Model ready"
+      model_status_needs_convert: "Model needs conversion"
+      model_status_unavailable: "Model unavailable"
       ui_open_install_script_button: "Install script"
       ui_open_install_script_confirm_title: "Switch Backend"
       ui_open_install_script_confirm_text: |
@@ -896,8 +897,6 @@ en_US:
         installation will start.
 
         Continue?
-      warning_install_script_missing: "Install script not found: %{path}"
-      warning_install_script_launch_failed: "Failed to launch install script: %{path}"
 
       ui_ffmpeg_section_title: "FFmpeg"
       ui_ffmpeg_encoder_label: "Video encoder"
@@ -908,12 +907,12 @@ en_US:
       ui_auto_detect_hw_help: |
         If you don't know which one to choose, click this button.
 
-        Note: auto-detect only recommends an encoder and updates the dropdown selection.
-              Remember to click the "Save" button to apply the change.
+        Note: auto-detect applies the recommended encoder immediately.
       ui_ffmpeg_detect_running: "Detecting…"
-      ui_ffmpeg_detect_recommended: "Recommended: %{encoder}"
+      ui_ffmpeg_detect_applied: "Recommended: %{encoder} (applied)"
+      ui_ffmpeg_detect_not_applied: "Recommended: %{encoder} (not applied)"
       ui_ffmpeg_detect_no_result: "No usable hardware encoder found"
-      ui_ffmpeg_detect_failed: "Detection failed. See the run log."
+      ui_ffmpeg_detect_failed: "Detection failed"
 
       ui_general_section_title: "General Settings"
       ui_language_label: "Language"
@@ -925,7 +924,6 @@ en_US:
       ui_remember_window_state_label: "Remember window layout"
       ui_reset_window_state_button: "Reset window"
 
-      ui_save_button: "Save"
       ui_reset_button: "Restore defaults"
 
       ui_reset_confirm_text: "Are you sure you want to reset all settings to defaults?"
@@ -934,14 +932,50 @@ en_US:
       log_window_state_reset: "Window size/position reset to default."
       log_window_state_reset_failed: "Failed to reset window state: %{error}"
 
-      warning_load_failed: "Failed to load setting: %{item_key}\n%{error}"
-      warning_save_item_failed: "Failed to save setting item: %{item_key}\n%{error}"
-      warning_reset_failed: "Reset failed\n%{error}"
-      warning_check_failed: |
-        Runtime check failed: %{backend}
+      log_title_save_failed: "Failed to save: %{item}"
+      log_title_inference_save_failed: "Failed to save inference settings"
+      log_title_read_failed: "Failed to read setting: %{item}"
+      log_title_reset_failed: "Failed to restore defaults"
+      log_title_reset_window_failed: "Failed to reset window"
+      log_title_action_start_failed: "Failed to start %{action}"
+      log_title_check_failed: "Runtime check failed: %{backend}"
+      log_title_model_check_failed: "Model check failed"
+      log_title_convert_failed: "Model conversion failed: %{backend}"
+      log_title_cancel_failed: "Failed to cancel task"
+      log_title_check_unavailable: "Cannot run the check"
+      log_title_convert_unavailable: "Cannot convert models"
+      log_title_install_missing: "Install script not found"
+      log_title_install_launch_failed: "Failed to launch install script"
+      log_title_busy: "A task is running; the setting was not saved"
+      log_handling_line: "Handling: %{handling}"
+      log_handling_save_rolled_back: "The control was restored to the last saved value; you can retry"
+      log_handling_read_reset_default: "This item was reset to its default; the rest of the page kept loading"
+      log_handling_reset_unchanged: "The configuration was left unchanged; you can retry"
+      log_handling_inference_save_kept: "The configuration was not written; the current selection is kept and marked as not applied. Re-select the device or run the check again to retry"
+      log_handling_action_start_failed: "Nothing was started; you can retry later"
+      log_handling_check_failed: "Check the process output above; reinstall the inference backend via the \"Install script\" button if needed"
+      log_handling_model_check_failed: "Check the error details; re-run the check or convert the models if needed"
+      log_handling_convert_failed: "Check the process output above and retry"
+      log_handling_convert_read_failed: "The conversion was cancelled"
+      log_handling_cancel_failed: "The original task is still running; try again later"
+      log_handling_install_missing: "Please re-download the complete installation package"
+      log_handling_install_launch_failed: "Check the installation package or security software blocking it"
+      log_handling_reset_window_failed: "The window was left unchanged; you can retry"
+      log_handling_busy: "Try again after the task finishes"
+      log_handling_convert_no_target: "Select a backend, run the check and choose an inference device first"
+      log_info_preempt_requested: "Cancelling the current task, then starting %{action}…"
+      log_info_preempted: "The previous task was cancelled."
+      log_info_ffmpeg_cancelled: "Auto-detect cancelled"
+      log_info_ffmpeg_no_encoder: "No usable hardware encoder was detected"
+      log_info_no_devices: "The check finished but no usable device was parsed."
+      log_detail_exit_code: "Exit code: %{code}"
+      log_detail_crashed: "The process crashed"
+      log_detail_cancelled: "Cancelled"
+      log_detail_no_device: "No inference device is available"
+      log_detail_no_backend: "No inference backend is selected"
+      log_detail_error: "%{error}"
+      log_detail_current_task: "Current task: %{task}"
 
-        This error may occur because the backend selected during installation differs from the currently selected one.
-        To switch backends, click the "Install script" button and re-run the install script.
       warning_model_missing: "Model check failed: %{backend}"
       notice_model_missing_instruction: |
         If you haven't completed the "Convert Model" step, this error may occur.
@@ -955,9 +989,6 @@ en_US:
       warning_worker_start_failed: "Failed to start process\n%{error}"
       warning_cancel_failed: "Failed to cancel task\n%{error}"
 
-      notice_save_success: "Settings saved successfully, some settings may require restarting the program to take effect"
-      notice_save_failed: "Settings save failed"
-      warning_refresh_failed: "Failed to reload configuration to memory: %{error}"
       notice_reset_success: "Settings reset to defaults, some settings may require restarting the program to take effect"
       notice_check_start: "Start runtime check: backend=%{backend}"
       notice_check_pass: "Runtime check passed: %{backend}"
