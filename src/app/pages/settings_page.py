@@ -1086,10 +1086,10 @@ class SettingsPage(BaseOutputPage):
             return
 
         # 传入 reinstall：跳过安装器主菜单，直接重新安装模型推理后端
-        launched = launch_install_script(
+        launch_result = launch_install_script(
             install_bat, InstallAction.REINSTALL_BACKEND
         )
-        if not launched:
+        if not launch_result.is_ok:
             show_notify_dialog(
                 i18n.t(f"{I18N_Prefix}.dialog_title"),
                 i18n.t(

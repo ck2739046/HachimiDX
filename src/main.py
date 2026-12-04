@@ -57,7 +57,8 @@ def prompt_missing_dependencies() -> None:
         return
     # 选 Yes 启动安装脚本
     # 传入 install：跳过安装器主菜单，直接进入全新安装
-    if not launch_install_script(install_bat, InstallAction.INSTALL):
+    result = launch_install_script(install_bat, InstallAction.INSTALL)
+    if not result.is_ok:
         messagebox.showerror(
             "HachimiDX",
             "启动安装脚本失败，请检查安装包完整性。\n"
