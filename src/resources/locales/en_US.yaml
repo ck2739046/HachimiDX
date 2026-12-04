@@ -917,8 +917,6 @@ en_US:
 
       ui_general_section_title: "General Settings"
       ui_language_label: "Language"
-      ui_language_zh_cn_tooltip: "简体中文"
-      ui_language_en_us_tooltip: "English"
       ui_check_update_label: "Daily update check"
       ui_check_update_now_button: "Check now"
 

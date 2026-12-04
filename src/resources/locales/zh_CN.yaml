@@ -903,8 +903,6 @@ zh_CN:
 
       ui_general_section_title: "通用设置"
       ui_language_label: "语言"
-      ui_language_zh_cn_tooltip: "简体中文"
-      ui_language_en_us_tooltip: "English"
       ui_check_update_label: "每日检查更新"
       ui_check_update_now_button: "立即检查"
 

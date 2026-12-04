@@ -117,10 +117,6 @@ class SettingsConfig_Definitions:
         default="en_US",
         constraints={
             "options": ["zh_CN", "en_US"],
-            "options_tooltips": [
-                "ui_language_zh_cn_tooltip",
-                "ui_language_en_us_tooltip",
-            ],
         },
     )
 
