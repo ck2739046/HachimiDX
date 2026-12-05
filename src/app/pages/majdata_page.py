@@ -28,6 +28,54 @@ from ..widgets import (
 
 _MAJDATA_PAGE_INSTANCE: MajdataPage | None = None
 
+# maidata 下拉：扫描目录时排除的程序生成结果文件
+_MAIDATA_EXCLUDED_NAMES = frozenset(
+    ("track_result.txt", "detect_result.txt", "note_preprocess_result.txt")
+)
+# 各下拉的初始优先文件（按顺序取第一个命中）
+_MAIDATA_PREFERRED_NAMES = ("maidata.txt",)
+_TRACK_PREFERRED_NAMES = ("track.mp3", "track.ogg", "sync.mp3", "sync.ogg")
+_VIDEO_PREFERRED_NAMES = ("sync.mp4",)
+
+
+def _collect_maidata_files(entries: list[str]) -> list[str]:
+    return sorted(
+        name
+        for name in entries
+        if name.lower().endswith(".txt") and name.lower() not in _MAIDATA_EXCLUDED_NAMES
+    )
+
+
+def _collect_track_files(entries: list[str]) -> list[str]:
+    return sorted(name for name in entries if name.lower().endswith((".mp3", ".ogg")))
+
+
+def _collect_video_files(entries: list[str]) -> list[str]:
+    return sorted(name for name in entries if name.lower().endswith(".mp4"))
+
+
+def _choose_combo_index(
+    items: list[str],
+    preferred_names: tuple[str, ...],
+) -> int:
+    """返回下拉应选中的索引（-1 表示未选中）。
+
+    优先级：优先文件 → 第一个 → 未选中。
+    """
+    if not items:
+        return -1
+    for name in preferred_names:
+        if name in items:
+            return items.index(name)
+    return 0
+
+
+_REFRESH_SPECS = {
+    "maidata": (_collect_maidata_files, _MAIDATA_PREFERRED_NAMES),
+    "track": (_collect_track_files, _TRACK_PREFERRED_NAMES),
+    "video": (_collect_video_files, _VIDEO_PREFERRED_NAMES),
+}
+
 
 class MajdataPage(QWidget):
     # 请求重启 Maj（关闭后重新启动），由 MainWindow 连接到 MajdataSession.restart
@@ -156,6 +204,35 @@ class MajdataPage(QWidget):
         if self._edit_hwnd:
             win32gui.EnableWindow(self._edit_hwnd, False)
 
+    # ------------------------------------------------------------------
+    # 歌曲目录扫描与下拉选项同步
+    # ------------------------------------------------------------------
+
+    def _apply_combo_items(
+        self,
+        combo,
+        items: list[str],
+        *,
+        preferred_names: tuple[str, ...] = (),
+    ) -> None:
+        """更新下拉选项并修正选中项；列表未变化时只修正索引。"""
+        existing_items = [combo.itemText(i) for i in range(combo.count())]
+        target_index = _choose_combo_index(items, preferred_names)
+
+        if existing_items == items:
+            if combo.currentIndex() != target_index:
+                combo.setCurrentIndex(target_index)
+            return
+
+        combo.blockSignals(True)
+        try:
+            combo.clear()
+            if items:
+                combo.addItems(items)
+            combo.setCurrentIndex(target_index)
+        finally:
+            combo.blockSignals(False)
+
     def _on_song_directory_selected(self, song_dir_path: str) -> None:
         """Scan and update maidata, track, video comboboxes when song directory is selected."""
 
@@ -168,69 +245,24 @@ class MajdataPage(QWidget):
         except OSError as exc:
             show_notify_dialog(
                 i18n.t("app.majdata_page.dialog_title"),
-                i18n.t(
-                    "app.majdata_page.warning_read_song_dir_failed", error=str(exc)
-                ),
+                i18n.t("app.majdata_page.warning_read_song_dir_failed", error=str(exc)),
             )
             return
 
         # Update selected song path
         self._selected_song_path = song_path
 
-        # Clear combobox
-        self._maidata_combo.clear()
-        self._track_combo.clear()
-        self._video_combo.clear()
-
-        # scan txt and add to maidata_combo
-        txt_files = [
-            f
-            for f in entries
-            if f.lower().endswith(".txt")
-            and f.lower()
-            not in (
-                "track_result.txt",
-                "detect_result.txt",
-                "note_preprocess_result.txt",
+        for kind, combo in (
+            ("maidata", self._maidata_combo),
+            ("track", self._track_combo),
+            ("video", self._video_combo),
+        ):
+            collector, preferred_names = _REFRESH_SPECS[kind]
+            self._apply_combo_items(
+                combo,
+                collector(entries),
+                preferred_names=preferred_names,
             )
-        ]
-        if txt_files:
-            txt_files = sorted(txt_files)
-        self._maidata_combo.addItems(txt_files)
-        # 如果有 maidata.txt，优先选择它
-        if "maidata.txt" in txt_files:
-            index = txt_files.index("maidata.txt")
-            self._maidata_combo.setCurrentIndex(index)
-        # 否则默认选择第一个
-        elif txt_files:
-            self._maidata_combo.setCurrentIndex(0)
-
-        # scan mp3/ogg and add to track_combo
-        audio_files = [f for f in entries if f.lower().endswith((".mp3", ".ogg"))]
-        if audio_files:
-            audio_files = sorted(audio_files)
-            self._track_combo.addItems(audio_files)
-            # 优先选择 track/sync
-            for preferred in ("track.mp3", "track.ogg", "sync.mp3", "sync.ogg"):
-                if preferred in audio_files:
-                    self._track_combo.setCurrentIndex(audio_files.index(preferred))
-                    break
-            # 否则默认选择第一个
-            else:
-                self._track_combo.setCurrentIndex(0)
-
-        # scan mp4 and add to video_combo
-        video_files = [f for f in entries if f.lower().endswith(".mp4")]
-        if video_files:
-            video_files = sorted(video_files)
-            self._video_combo.addItems(video_files)
-            # 如果有 sync.mp4，优先选择它
-            if "sync.mp4" in video_files:
-                index = video_files.index("sync.mp4")
-                self._video_combo.setCurrentIndex(index)
-            # 否则默认选择第一个
-            else:
-                self._video_combo.setCurrentIndex(0)
 
     @pyqtSlot()
     def on_load_clicked(self) -> None:
