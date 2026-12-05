@@ -1230,7 +1230,7 @@ class SettingsPage(BaseOutputPage):
             self.inference_device_row.setVisible(False)
             self._set_environment_status(None)
             self._set_model_status(None)
-            self._set_inference_hint(InferenceHintStatus.NEED_CHECK)
+            self._set_inference_hint(self._inference_hint_for_selection())
             self._sync_ui_state()
             return
 
