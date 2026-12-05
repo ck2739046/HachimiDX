@@ -362,7 +362,7 @@ def install(is_reinstall: bool = False) -> OpResult[None]:
     print(green(T.install.done_reinstall if is_reinstall else T.install.done))
 
     # 提示用户去应用内完成模型后端配置
-    print_model_backend_reminder(backend, is_reinstall)
+    print_model_backend_reminder(backend)
 
     # 询问是否立即打开 HachimiDX
     ask_open_hachimidx()
@@ -665,17 +665,16 @@ def write_install_receipt(
         print(yellow(T.receipt.write_failed.format(reason=reason)))
 
 
-def print_model_backend_reminder(backend: str, is_reinstall: bool) -> None:
+def print_model_backend_reminder(backend: str) -> None:
 
     reminder = T.model_backend_reminder
     backend_name = MODEL_BACKEND_DISPLAY_NAMES.get(backend, backend)
 
     steps = [
         reminder.step1,
-        reminder.step2_again if is_reinstall else reminder.step2,
+        reminder.step2,
         reminder.step3,
-        reminder.step4_again if is_reinstall else reminder.step4,
-        reminder.step5,
+        reminder.step4,
     ]
 
     print("\n-----\n")
