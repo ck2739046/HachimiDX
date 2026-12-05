@@ -21,7 +21,7 @@ _SUPPORTED_VIDEO = [
 
 AUDIO_FILTER = f"audio ({' '.join(_SUPPORTED_AUDIO)})"
 VIDEO_FILTER = f"video ({' '.join(_SUPPORTED_VIDEO)})"
-MEDIA_FILTER = f"video/audio ({' '.join(_SUPPORTED_VIDEO + _SUPPORTED_AUDIO)}))"
+MEDIA_FILTER = f"video/audio ({' '.join(_SUPPORTED_VIDEO + _SUPPORTED_AUDIO)})"
 
 _FILTER_MAP = {
     "audio": AUDIO_FILTER,
