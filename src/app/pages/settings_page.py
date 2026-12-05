@@ -790,17 +790,6 @@ class SettingsPage(BaseOutputPage):
             self.ffmpeg_hw_encoder_combo_box.setCurrentIndex(0)
         self.ffmpeg_hw_encoder_combo_box.blockSignals(False)
 
-    @staticmethod
-    def _parse_check_ffmpeg_encoder_results(recent_output: str) -> str | None:
-        encoder_value = None
-        for line in recent_output.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith("FFMPEG_ENCODER_RESULT:"):
-                encoder_value = line.partition(":")[2].strip() or None
-        return encoder_value
-
     def on_check_ffmpeg_encoder_clicked(self) -> None:
         self._set_ffmpeg_status(FfmpegDetectStatus.DETECTING)
         cmd = build_cmd_head_python_exe(PathManage.CHECK_FFMPEG_ENCODER_WORKER_PATH)
@@ -1488,10 +1477,34 @@ class SettingsPage(BaseOutputPage):
             self._set_ffmpeg_status(FfmpegDetectStatus.FAILED)
             return
 
-        self.output_widget.flush_buffer()
-        encoder_value = self._parse_check_ffmpeg_encoder_results(
-            self.output_widget.get_recent_lines(7)
-        )
+        worker_result = getattr(ended, "result", None)
+        if worker_result is None or not worker_result.is_ok:
+            details: list[str] = []
+            if worker_result is None:
+                details.append(
+                    i18n.t(f"{I18N_Prefix}.log_detail_worker_result_missing")
+                )
+            else:
+                details.append(
+                    i18n.t(
+                        f"{I18N_Prefix}.log_detail_error",
+                        error=worker_result.error_msg or worker_result.source,
+                    )
+                )
+            self._report_failure_detail(
+                i18n.t(f"{I18N_Prefix}.ui_ffmpeg_detect_failed"),
+                i18n.t(f"{I18N_Prefix}.log_handling_action_start_failed"),
+                "\n".join(details),
+            )
+            self._set_ffmpeg_status(FfmpegDetectStatus.FAILED)
+            return
+
+        encoder_value = worker_result.value
+        if isinstance(encoder_value, str):
+            encoder_value = encoder_value.strip() or None
+        else:
+            encoder_value = None
+
         self._refresh_check_ffmpeg_encoder_ui(encoder_value)
         if encoder_value:
             saved = self._save_item(
