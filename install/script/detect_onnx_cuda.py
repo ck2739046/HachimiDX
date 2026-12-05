@@ -34,7 +34,7 @@ onnx_cuda_config_list = [
         torch_ver="2.11.0",  # 首个正式支持 cu130 的版本
         torch_cuda_ver="cu130",
         torchvision_ver="0.26.0",
-        onnxruntime_gpu_ver="1.28.0",
+        onnxruntime_gpu_ver="1.32.0",
         numpy_ver="2.4.6",  # 最后支持 py 3.11 的版本
         opencv_ver="5.0.0.93",
     ),

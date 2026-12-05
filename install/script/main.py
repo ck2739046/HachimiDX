@@ -59,25 +59,25 @@ MODEL_BACKEND_DISPLAY_NAMES = {
 
 # 两个版本共用的基础依赖
 GENERAL_DEPENDENCIES = [
-    "PyQt6==6.10.2",
+    "PyQt6==6.12.1",
     "pywin32==312",
     "librosa==0.11.0",
-    "pydantic==2.13.4",
+    "pydantic==2.14.4",
     "python-i18n==0.3.9",
     "nanoid==2.0.0",
 ]
 
 # 仅完整版需要（自动抄谱的 OC-SORT 跟踪）
 FULL_ONLY_DEPENDENCIES = [
-    "filterpy==1.4.5",
+    "filterpy==2.0.0",
 ]
 
 # 仅 Lite 版需要
 LITE_ONLY_DEPENDENCIES = [
     "numpy==2.4.6",
     "psutil==7.2.2",
-    "pyyaml==6.0.3",  # python-i18n 读 locales/*.yaml 必需
-    "matplotlib==3.11.1",  # draw_audio_wave 绘制波形图必需
+    "pyyaml==6.0.4",  # python-i18n 读 locales/*.yaml 必需
+    "matplotlib==3.11.2",  # draw_audio_wave 绘制波形图必需
 ]
 
 
@@ -477,7 +477,7 @@ def install_ultralytics_onnx(
 
     # 安装 Ultralytics
     numpy_ver = gpu_config.numpy_ver if gpu_config is not None else "2.4.6"
-    libs = ["ultralytics==8.4.125", "lap==0.5.13", f"numpy=={numpy_ver}"]
+    libs = ["ultralytics==8.4.125", "lap==0.5.14", f"numpy=={numpy_ver}"]
     # 可选显式指定 cv2 版本，否则 ultralytics 会自动安装
     if gpu_config is not None:
         libs += [f"opencv-python=={gpu_config.opencv_ver}"]
@@ -542,7 +542,7 @@ def install_ncnn() -> bool:
     # fmt: off
     cmd = [
         sys.executable, "-m", "pip", "install",
-        "ncnn==1.0.20260526", "pnnx==20260526",
+        "ncnn==1.0.20261020", "pnnx==20261020",
         "--no-warn-script-location",
     ]
     # fmt: on
