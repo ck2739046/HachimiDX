@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from functools import partial
 from pathlib import Path
 
 try:
@@ -9,10 +10,11 @@ except ImportError:
     from win32 import win32gui
 
 import i18n
-from PyQt6.QtCore import QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QWindow
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
+from src.core.schemas.op_result import OpResult, err, ok
 from src.core.tools import show_notify_dialog
 from src.services import MajdataCommandClient
 
@@ -32,7 +34,7 @@ _MAJDATA_PAGE_INSTANCE: MajdataPage | None = None
 _MAIDATA_EXCLUDED_NAMES = frozenset(
     ("track_result.txt", "detect_result.txt", "note_preprocess_result.txt")
 )
-# 各下拉的初始优先文件（按顺序取第一个命中）
+# 各下拉的初始优先文件（按顺序取第一个命中）；初始扫描与点击刷新共用
 _MAIDATA_PREFERRED_NAMES = ("maidata.txt",)
 _TRACK_PREFERRED_NAMES = ("track.mp3", "track.ogg", "sync.mp3", "sync.ogg")
 _VIDEO_PREFERRED_NAMES = ("sync.mp4",)
@@ -56,14 +58,19 @@ def _collect_video_files(entries: list[str]) -> list[str]:
 
 def _choose_combo_index(
     items: list[str],
+    current_text: str,
     preferred_names: tuple[str, ...],
+    *,
+    keep_current: bool,
 ) -> int:
     """返回下拉应选中的索引（-1 表示未选中）。
 
-    优先级：优先文件 → 第一个 → 未选中。
+    优先级：保留当前选中（仅刷新时）→ 优先文件 → 第一个 → 未选中。
     """
     if not items:
         return -1
+    if keep_current and current_text and current_text in items:
+        return items.index(current_text)
     for name in preferred_names:
         if name in items:
             return items.index(name)
@@ -99,6 +106,9 @@ class MajdataPage(QWidget):
 
         # 存储 MajdataEdit 窗口句柄引用
         self._edit_hwnd: int | None = None
+
+        # 目录失效提示是否已排队（防止同一瞬间连点叠窗）
+        self._dir_notice_pending = False
 
         self._setup_ui()
 
@@ -160,6 +170,13 @@ class MajdataPage(QWidget):
         # Video choose (stretch 20)
         self._video_combo = create_combo_box(show_tooltip=True)
         layout.addWidget(self._video_combo, 20)
+        # 每次点开下拉前重读歌曲目录（可取消本次弹出，例如目录失效时）
+        for kind, combo in (
+            ("maidata", self._maidata_combo),
+            ("track", self._track_combo),
+            ("video", self._video_combo),
+        ):
+            combo.set_before_popup_handler(partial(self._before_combo_popup, kind))
         # Label + CheckBox: play video in MajdataView
         view_group = QWidget()
         view_group_layout = QHBoxLayout(view_group)
@@ -205,19 +222,46 @@ class MajdataPage(QWidget):
             win32gui.EnableWindow(self._edit_hwnd, False)
 
     # ------------------------------------------------------------------
-    # 歌曲目录扫描与下拉选项同步
+    # 歌曲目录扫描与下拉刷新
     # ------------------------------------------------------------------
+
+    def _combo_for_kind(self, kind: str):
+        if kind == "maidata":
+            return self._maidata_combo
+        if kind == "track":
+            return self._track_combo
+        return self._video_combo
+
+    def _read_song_dir(self, path: Path) -> OpResult[list[str]]:
+        """读取歌曲目录表层条目；失败返回 err（error_msg 可直接展示）。"""
+        try:
+            return ok(os.listdir(path))
+        except OSError as exc:
+            return err(
+                error_msg=i18n.t(
+                    "app.majdata_page.warning_read_song_dir_failed",
+                    error=f"{path}：{exc}",
+                ),
+                error_raw=exc,
+            )
 
     def _apply_combo_items(
         self,
         combo,
         items: list[str],
         *,
+        keep_current: bool,
         preferred_names: tuple[str, ...] = (),
     ) -> None:
         """更新下拉选项并修正选中项；列表未变化时只修正索引。"""
+        current_text = combo.currentText()
         existing_items = [combo.itemText(i) for i in range(combo.count())]
-        target_index = _choose_combo_index(items, preferred_names)
+        target_index = _choose_combo_index(
+            items,
+            current_text,
+            preferred_names,
+            keep_current=keep_current,
+        )
 
         if existing_items == items:
             if combo.currentIndex() != target_index:
@@ -232,6 +276,55 @@ class MajdataPage(QWidget):
             combo.setCurrentIndex(target_index)
         finally:
             combo.blockSignals(False)
+
+    def _reset_song_selection(self) -> None:
+        """歌曲目录已失效：清空三个下拉并回到“未选择歌曲”状态。"""
+        self._selected_song_path = None
+        for combo in (self._maidata_combo, self._track_combo, self._video_combo):
+            self._apply_combo_items(combo, [], keep_current=False)
+
+    def _schedule_dir_notice(self, message: str) -> None:
+        """延后到本次事件处理结束后再弹模态提示，避免在弹出路径里跑嵌套事件循环。"""
+        if self._dir_notice_pending:
+            return
+        self._dir_notice_pending = True
+
+        def _show() -> None:
+            self._dir_notice_pending = False
+            show_notify_dialog(i18n.t("app.majdata_page.dialog_title"), message)
+
+        QTimer.singleShot(0, _show)
+
+    def _before_combo_popup(self, kind: str) -> bool:
+        """下拉弹出前重读歌曲目录；返回 False 取消本次弹出。"""
+        if self._selected_song_path is None:
+            return True
+
+        path = self._selected_song_path
+        result = self._read_song_dir(path)
+        if not result.is_ok:
+            if not path.is_dir():
+                # 目录被删除/挪走：三个下拉一起失效
+                self._reset_song_selection()
+                self._schedule_dir_notice(
+                    i18n.t(
+                        "app.majdata_page.warning_song_dir_missing",
+                        path=str(path),
+                    )
+                )
+            else:
+                # 目录还在但本次读取失败：保留现状，允许下次点击重试
+                self._schedule_dir_notice(result.error_msg)
+            return False
+
+        collector, preferred_names = _REFRESH_SPECS[kind]
+        self._apply_combo_items(
+            self._combo_for_kind(kind),
+            collector(result.value or []),
+            keep_current=True,
+            preferred_names=preferred_names,
+        )
+        return True
 
     def _on_song_directory_selected(self, song_dir_path: str) -> None:
         """Scan and update maidata, track, video comboboxes when song directory is selected."""
@@ -261,6 +354,7 @@ class MajdataPage(QWidget):
             self._apply_combo_items(
                 combo,
                 collector(entries),
+                keep_current=False,
                 preferred_names=preferred_names,
             )
 

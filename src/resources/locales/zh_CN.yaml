@@ -693,6 +693,7 @@ zh_CN:
     majdata_page:
       dialog_title: "Majdata"
       warning_read_song_dir_failed: "读取歌曲目录失败：\n%{error}"
+      warning_song_dir_missing: "歌曲目录已不存在：\n%{path}\n请重新选择歌曲目录。"
       ui_select_song_button: "选择歌曲"
       ui_load_button: "加载"
       ui_unload_video: "卸载视频"

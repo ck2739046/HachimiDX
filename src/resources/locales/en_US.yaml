@@ -704,6 +704,7 @@ en_US:
     majdata_page:
       dialog_title: "Majdata"
       warning_read_song_dir_failed: "Failed to read the song directory:\n%{error}"
+      warning_song_dir_missing: "The song directory no longer exists:\n%{path}\nPlease select the song directory again."
       ui_select_song_button: "Select Song"
       ui_load_button: "Load"
       ui_unload_video: "Unload"
