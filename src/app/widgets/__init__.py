@@ -31,6 +31,11 @@ from .overlay_widget import OverlayWidget
 from .path_display import create_path_display
 from .range_visualizer import RangeVisualizer
 from .scrollable_image_label import ScrollableImageLabel
+from .segmented_radio import (
+    SegmentOption,
+    SegmentedRadioGroup,
+    create_segmented_radio_group,
+)
 from .slider import create_slider
 from .split_drop_button import SplitDropButton, create_split_drop_button
 from .square_widget import SquareWidget
@@ -44,7 +49,9 @@ __all__ = [
     "PointerCursorButton",
     "RangeVisualizer",
     "ScrollableImageLabel",
+    "SegmentOption",
     "SegmentedNavBar",
+    "SegmentedRadioGroup",
     "SplitDropButton",
     "SplitDropLineEdit",
     "SquareWidget",
@@ -67,6 +74,7 @@ __all__ = [
     "create_line_edit",
     "create_outline_button",
     "create_path_display",
+    "create_segmented_radio_group",
     "create_slider",
     "create_split_drop_button",
     "create_split_drop_line_edit",
