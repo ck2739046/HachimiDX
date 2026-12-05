@@ -25,7 +25,11 @@ from ...widgets import (
     create_stated_button,
 )
 from ..base_output_page import BaseOutputPage
-from .simply_align import build_edit_media_raw_data, parse_offset_sec
+from .simply_align import (
+    build_edit_media_raw_data,
+    extract_offset_sec,
+    worker_result_failure_detail,
+)
 
 I18N_Prefix = "app.tools_subpages.arcade_timing"
 
@@ -297,7 +301,7 @@ class ArcadeTimingPage(BaseOutputPage):
 
             self.output_widget.append_text(i18n.t(f"{I18N_Prefix}.notice_run_start"))
 
-            result = process_manager_api.start(cmd)
+            result = process_manager_api.start(cmd, need_result=True)
             if not result.is_ok:
                 show_notify_dialog(
                     i18n.t(f"{I18N_Prefix}.dialog_title"),
@@ -338,9 +342,19 @@ class ArcadeTimingPage(BaseOutputPage):
                 )
                 return
 
+            worker_result = getattr(ended, "result", None)
+            if worker_result is None or not worker_result.is_ok:
+                self.output_widget.append_text(
+                    i18n.t(f"{I18N_Prefix}.warning_run_failed")
+                )
+                detail = worker_result_failure_detail(ended)
+                if detail:
+                    self.output_widget.append_text(detail)
+                return
+
             self.output_widget.append_text(i18n.t(f"{I18N_Prefix}.notice_run_success"))
 
-            self._try_parse_offset()
+            self._try_apply_offset(worker_result)
             self._try_show_wave_image()
             return
 
@@ -403,8 +417,8 @@ class ArcadeTimingPage(BaseOutputPage):
         except Exception:
             pass
 
-    def _try_parse_offset(self) -> None:
-        offset = parse_offset_sec(self.output_widget.get_recent_lines(6))
+    def _try_apply_offset(self, worker_result: OpResult) -> None:
+        offset = extract_offset_sec(worker_result)
 
         if offset is None:
             self.output_widget.append_text(

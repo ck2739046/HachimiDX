@@ -450,7 +450,7 @@ zh_CN:
 
       arcade_timing:
         dialog_title: "开头延时分析"
-        notice_offset_parse_failed: "无法从 worker 输出中解析偏移量"
+        notice_offset_parse_failed: "无法从 worker 结果中获取偏移量"
 
         ui_select_file_divider: "文件选择"
         ui_params_divider: "参数设置"
@@ -495,7 +495,7 @@ zh_CN:
 
       simply_align:
         dialog_title: "快速对音"
-        notice_offset_parse_failed: "无法从 worker 输出中解析偏移量"
+        notice_offset_parse_failed: "无法从 worker 结果中获取偏移量"
 
         ui_reference_file_help: "音频或视频文件，是时间对齐的基准。"
         ui_target_file_help: "音频或视频文件，需要与基准文件进行对齐。"

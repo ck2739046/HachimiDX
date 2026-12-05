@@ -451,7 +451,7 @@ en_US:
 
       arcade_timing:
         dialog_title: "Arcade Timing"
-        notice_offset_parse_failed: "Failed to parse the offset from the worker output"
+        notice_offset_parse_failed: "Failed to read the offset from the worker result"
 
         ui_select_file_divider: "File Selection"
         ui_params_divider: "Parameters"
@@ -496,7 +496,7 @@ en_US:
 
       simply_align:
         dialog_title: "Simply Align"
-        notice_offset_parse_failed: "Failed to parse the offset from the worker output"
+        notice_offset_parse_failed: "Failed to read the offset from the worker result"
 
         ui_reference_file_help: "Audio or video file used as the alignment reference."
         ui_target_file_help: "Audio or video file to align against the reference."

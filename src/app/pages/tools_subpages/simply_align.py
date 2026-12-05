@@ -1,4 +1,3 @@
-import re
 from pathlib import Path
 
 import i18n
@@ -29,54 +28,31 @@ I18N_Prefix = "app.tools_subpages.arcade_timing"
 I18N_Simply_Align_Prefix = "app.tools_subpages.simply_align"
 
 
-# audio_align_worker 的 stdout 文本契约：
-# "Audio files are perfectly aligned (offset < 0.01 sec)"  → 0
-# "Target file needs delay X sec"                         → +X
-# "Target file needs trim X sec"                          → -X
-_DELAY_RE = re.compile(
-    r"Target file needs delay\s+(\d+(?:\.\d+)?)\s*sec(?!\w)", re.IGNORECASE
-)
-_TRIM_RE = re.compile(
-    r"Target file needs trim\s+(\d+(?:\.\d+)?)\s*sec(?!\w)", re.IGNORECASE
-)
-_ALIGNED_RE = re.compile(r"Audio files are perfectly aligned", re.IGNORECASE)
+# audio_align_worker 通过 --result-json 回传 {"offset_sec": ..., "action": ...}：
+# delay → 正，trim → 负，aligned → 0
+def extract_offset_sec(worker_result: OpResult | None) -> float | None:
+    """从 audio_align_worker 的结构化结果中取出带符号偏移秒数。"""
 
-
-def parse_offset_sec(recent_output: str) -> float | None:
-    """
-    从 audio_align_worker 的 stdout 文本中解析 offset（带符号秒）。
-    从后往前扫描每行，命中第一个可识别的契约行即返回。
-
-    Args:
-        recent_output: worker 的最近输出文本 get_recent_lines(6)。
-    Returns:
-        带符号秒浮点数（delay→正，trim→负，aligned→0.0）；无法解析返回 None。
-    """
-    if not recent_output:
+    if worker_result is None or not worker_result.is_ok:
         return None
 
-    for line in reversed(recent_output.splitlines()):
-        s = line.strip()
-        if not s:
-            continue
+    value = worker_result.value
+    if not isinstance(value, dict):
+        return None
 
-        if _ALIGNED_RE.search(s):
-            return 0.0
+    raw_offset = value.get("offset_sec")
+    if not isinstance(raw_offset, (int, float)) or isinstance(raw_offset, bool):
+        return None
 
-        m = _DELAY_RE.search(s)
-        if m:
-            try:
-                return float(m.group(1))
-            except ValueError:
-                continue
+    return float(raw_offset)
 
-        m = _TRIM_RE.search(s)
-        if m:
-            try:
-                return -float(m.group(1))
-            except ValueError:
-                continue
 
+def worker_result_failure_detail(ended) -> str | None:
+    """worker 结果失败时给日志补一条可读说明。"""
+
+    worker_result = getattr(ended, "result", None)
+    if worker_result is not None and not worker_result.is_ok:
+        return worker_result.error_msg or None
     return None
 
 
@@ -375,7 +351,7 @@ class SimplyAlignPage(BaseOutputPage):
 
             self.output_widget.append_text(i18n.t(f"{I18N_Prefix}.notice_run_start"))
 
-            result = process_manager_api.start(cmd)
+            result = process_manager_api.start(cmd, need_result=True)
             if not result.is_ok:
                 show_notify_dialog(
                     i18n.t(f"{I18N_Simply_Align_Prefix}.dialog_title"),
@@ -416,8 +392,18 @@ class SimplyAlignPage(BaseOutputPage):
                 )
                 return
 
+            worker_result = getattr(ended, "result", None)
+            if worker_result is None or not worker_result.is_ok:
+                self.output_widget.append_text(
+                    i18n.t(f"{I18N_Prefix}.warning_run_failed")
+                )
+                detail = worker_result_failure_detail(ended)
+                if detail:
+                    self.output_widget.append_text(detail)
+                return
+
             self.output_widget.append_text(i18n.t(f"{I18N_Prefix}.notice_run_success"))
-            self._try_parse_offset()
+            self._try_apply_offset(worker_result)
             return
 
         # Handle media (generate video) task
@@ -455,8 +441,8 @@ class SimplyAlignPage(BaseOutputPage):
             )
             return
 
-    def _try_parse_offset(self) -> None:
-        offset = parse_offset_sec(self.output_widget.get_recent_lines(6))
+    def _try_apply_offset(self, worker_result: OpResult) -> None:
+        offset = extract_offset_sec(worker_result)
 
         if offset is None:
             self.output_widget.append_text(
