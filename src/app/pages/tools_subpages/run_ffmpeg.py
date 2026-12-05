@@ -46,19 +46,22 @@ class RunFFmpegPage(BaseOutputPage):
         self.video_center_crop_help = None
         self.video_fps_combo_box = None
         self.video_gop_optimize_check_box = None
-        self.delete_audio_check_box = None
         self.video_overlay = None
         # audio widgets
         self.audio_format_combo_box = None
         self.audio_bitrate_combo_box = None
         self.audio_sample_rate_combo_box = None
         self.audio_volume_line_edit = None
-        self.delete_video_check_box = None
         self.audio_overlay = None
         # common widgets
         self.common_adjust_start_line_edit = None
         self.common_end_line_edit = None
         self.common_clear_metadata_check_box = None
+        # 删除音频 / 删除视频（仅 video with audio 素材显示）
+        self.delete_audio_check_box = None
+        self.delete_audio_row = None
+        self.delete_video_check_box = None
+        self.delete_video_row = None
 
         self.output_filename_line_edit = None
         self.output_full_path_display = None
@@ -117,9 +120,6 @@ class RunFFmpegPage(BaseOutputPage):
         video_gop_optimize_label = create_label(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_gop_optimize_label")
         )
-        delete_audio_label = create_label(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_audio_label")
-        )
         # video help icons
         video_quality_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_quality_help")
@@ -137,9 +137,6 @@ class RunFFmpegPage(BaseOutputPage):
         )
         video_gop_optimize_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_gop_optimize_help")
-        )
-        delete_audio_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_audio_help")
         )
         # video rows
         self._add_column_row(
@@ -169,12 +166,6 @@ class RunFFmpegPage(BaseOutputPage):
             self.video_gop_optimize_check_box,
             video_gop_optimize_help,
         )
-        self._add_column_row(
-            video_body,
-            delete_audio_label,
-            self.delete_audio_check_box,
-            delete_audio_help,
-        )
         self._update_center_crop_visibility()
         self.video_overlay = OverlayWidget(video_panel)
         self.video_overlay.show()
@@ -192,9 +183,6 @@ class RunFFmpegPage(BaseOutputPage):
         audio_volume_label = create_label(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_volume_label")
         )
-        delete_video_label = create_label(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_video_label")
-        )
         # audio help icons
         audio_format_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_format_help")
@@ -207,9 +195,6 @@ class RunFFmpegPage(BaseOutputPage):
         )
         audio_volume_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_volume_help")
-        )
-        delete_video_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_video_help")
         )
         # audio rows
         self._add_column_row(
@@ -236,12 +221,6 @@ class RunFFmpegPage(BaseOutputPage):
             self.audio_volume_line_edit,
             audio_volume_help,
         )
-        self._add_column_row(
-            audio_body,
-            delete_video_label,
-            self.delete_video_check_box,
-            delete_video_help,
-        )
         self.audio_overlay = OverlayWidget(audio_panel)
         self.audio_overlay.show()
 
@@ -255,6 +234,12 @@ class RunFFmpegPage(BaseOutputPage):
         clear_metadata_label = create_label(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_clear_metadata_label")
         )
+        delete_audio_label = create_label(
+            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_audio_label")
+        )
+        delete_video_label = create_label(
+            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_video_label")
+        )
         # common help icons
         adjust_start_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_adjust_start_help")
@@ -264,6 +249,12 @@ class RunFFmpegPage(BaseOutputPage):
         )
         clear_metadata_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_clear_metadata_help")
+        )
+        delete_audio_help = create_help_icon(
+            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_audio_help")
+        )
+        delete_video_help = create_help_icon(
+            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_video_help")
         )
         # common rows
         self._add_column_row(
@@ -281,8 +272,22 @@ class RunFFmpegPage(BaseOutputPage):
             self.common_clear_metadata_check_box,
             clear_metadata_help,
         )
+        self.delete_audio_row = self._add_column_row(
+            common_body,
+            delete_audio_label,
+            self.delete_audio_check_box,
+            delete_audio_help,
+        )
+        self.delete_video_row = self._add_column_row(
+            common_body,
+            delete_video_label,
+            self.delete_video_check_box,
+            delete_video_help,
+        )
 
         self._apply_param_label_width()
+        # 删除音频/删除视频仅在 video with audio 素材下出现
+        self._update_delete_options_visibility()
 
         # 导出设置固定在最底部
         self.content_layout.addStretch()
@@ -362,6 +367,8 @@ class RunFFmpegPage(BaseOutputPage):
         self.delete_video_check_box.blockSignals(True)
         self.delete_video_check_box.setChecked(False)
         self.delete_video_check_box.blockSignals(False)
+        # 按新素材类型刷新删除音频/删除视频选项的显隐
+        self._update_delete_options_visibility()
         self.video_overlay.show()
         self.audio_overlay.show()
         # 根据媒体类型和删除音频状态刷新启用关系。
@@ -406,6 +413,23 @@ class RunFFmpegPage(BaseOutputPage):
             self.audio_overlay.hide()
         else:
             self.audio_overlay.show()
+
+    def _update_delete_options_visibility(self) -> None:
+        """删除音频/删除视频仅在素材同时包含视频与音频时出现。"""
+
+        show = self.media_input.selected_file_type == MediaType.VIDEO_WITH_AUDIO
+
+        for row in (self.delete_audio_row, self.delete_video_row):
+            row.setVisible(show)
+
+        if show:
+            return
+
+        # 隐藏时同步复位，避免旧勾选状态被提交
+        for check_box in (self.delete_audio_check_box, self.delete_video_check_box):
+            check_box.blockSignals(True)
+            check_box.setChecked(False)
+            check_box.blockSignals(False)
 
     def _update_center_crop_visibility(self, *_) -> None:
         """分辨率为 original 时居中裁剪不生效，隐藏对应控件。"""
@@ -467,13 +491,13 @@ class RunFFmpegPage(BaseOutputPage):
 
         return column, body, body_layout
 
-    def _add_column_row(self, body_layout, label, *widgets) -> None:
-        """把一行参数加入列内容区。"""
+    def _add_column_row(self, body_layout, label, *widgets):
+        """把一行参数加入列内容区，返回该行容器。"""
 
         self._param_row_labels.append(label)
-        body_layout.addWidget(
-            self.create_row(label, *widgets, add_stretch=True, add_to_layout=False)
-        )
+        row = self.create_row(label, *widgets, add_stretch=True, add_to_layout=False)
+        body_layout.addWidget(row)
+        return row
 
     def _apply_param_label_width(self) -> None:
         """取所有行 label 中最宽的文本宽度，使三列右侧控件左对齐。"""
@@ -515,10 +539,6 @@ class RunFFmpegPage(BaseOutputPage):
         self.video_gop_optimize_check_box = self._create_ffmpeg_widget(
             widget_type="check_box", param=M_Defs.video_gop_optimize
         )
-        # delete audio check box
-        self.delete_audio_check_box = self._create_ffmpeg_widget(
-            widget_type="check_box", param=M_Defs.delete_audio
-        )
 
         # audio format combo box
         self.audio_format_combo_box = create_combo_box(length=65)
@@ -542,10 +562,6 @@ class RunFFmpegPage(BaseOutputPage):
             length=60,
             validator="int",
         )
-        # delete video check box
-        self.delete_video_check_box = self._create_ffmpeg_widget(
-            widget_type="check_box", param=M_Defs.delete_video
-        )
 
         # common adjust_start line edit (正数=trim_start, 负数=pad_start)
         self.common_adjust_start_line_edit = create_line_edit(
@@ -556,6 +572,13 @@ class RunFFmpegPage(BaseOutputPage):
         # common clear_metadata check box
         self.common_clear_metadata_check_box = self._create_ffmpeg_widget(
             widget_type="check_box", param=M_Defs.clear_metadata
+        )
+        # delete audio / delete video check boxes (仅 video with audio 素材使用)
+        self.delete_audio_check_box = self._create_ffmpeg_widget(
+            widget_type="check_box", param=M_Defs.delete_audio
+        )
+        self.delete_video_check_box = self._create_ffmpeg_widget(
+            widget_type="check_box", param=M_Defs.delete_video
         )
 
     def _create_ffmpeg_widget(
