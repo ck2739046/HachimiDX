@@ -12,6 +12,8 @@ _LAZY_MAP: dict[str, str] = {
     "AppInfoManage": ".app_info_manage",
     "AppInfo": ".app_info_manage",
     "SettingsManage": ".settings_manage",
+    "InstallReceiptManage": ".install_receipt_manage",
+    "ReceiptApplyResult": ".install_receipt_manage",
     "ModelInferenceManage": ".model_inference_manage",
     "ModelInferenceCheckResult": ".model_inference_manage",
     "I18nManage": ".i18n_manage",

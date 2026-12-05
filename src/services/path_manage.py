@@ -83,6 +83,8 @@ class PathManage:
 
     SETTINGS_PATH: Path = DATA_DIR / "settings.json"
 
+    INSTALL_RECEIPT_PATH: Path = DATA_DIR / "install_receipt.json"
+
     TEMP_WAV_IMAGE_PATH: Path = TEMP_DIR / "wav_image.png"
 
     NCNN_PARAM_FILE_NAME = "model.ncnn.param"

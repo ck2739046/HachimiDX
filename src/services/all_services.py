@@ -2,10 +2,11 @@ import os
 
 import i18n
 
-from src.core.schemas.op_result import OpResult, err, ok
+from src.core.schemas.op_result import OpResult, err, ok, print_op_result
 
 from .app_info_manage import AppInfoManage
 from .i18n_manage import I18nManage
+from .install_receipt_manage import InstallReceiptManage
 from .majdata_sync_server import VideoSyncServer
 from .path_manage import PathManage
 from .pipeline.media_pipeline import MediaPipeline
@@ -59,6 +60,27 @@ class AllServices:
             print("SettingsManage initialization completed.")
         else:
             return err("Failed to initialize SettingsManager.", inner=result)
+
+        # 消费安装器交接文件。必须在 I18nManage.init() 之前，
+        # 否则 receipt 里的语言要等到下次启动才生效。
+        # 失败不阻塞启动：写入失败时 receipt 保留，下次启动重试。
+        receipt_result = InstallReceiptManage.consume()
+        if receipt_result.is_ok:
+            if receipt_result.value.applied:
+                applied_text = ", ".join(
+                    f"{key}={value}"
+                    for key, value in receipt_result.value.applied.items()
+                )
+                print(f"Install receipt applied: {applied_text}.")
+            if receipt_result.value.found and not receipt_result.value.removed:
+                print(
+                    "--Warning: failed to remove install receipt: "
+                    f"{receipt_result.value.remove_error}"
+                )
+        else:
+            print("--Warning: failed to consume install receipt.")
+            print(print_op_result(receipt_result))
+
         # 应用 UI 缩放（必须在 QApplication 创建之前设置环境变量，100 = 不做处理）
         scale_result = SettingsManage.get("main_app_ui_scale")
         if scale_result.is_ok and scale_result.value != 100:
