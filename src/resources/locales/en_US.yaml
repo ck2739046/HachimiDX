@@ -723,6 +723,7 @@ en_US:
 
     auto_rechart_page:
       dialog_title: "Auto Rechart"
+      warning_video_required: "Please select a valid video file (it must contain a video stream)."
       ui_select_file_divider: "File Selection"
       ui_standardize_divider: "Standardize Video"
       ui_detect_divider: "Note Detection"

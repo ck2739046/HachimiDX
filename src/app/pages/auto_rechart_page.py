@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QVBoxLayout, QWidget
 from src.core.schemas.auto_rechart_config import (
     AutoRechartConfig_Definitions as AC_Defs,
 )
+from src.core.schemas.media_config import MediaType
 from src.core.schemas.op_result import print_op_result
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.core.tools import show_confirm_dialog, show_notify_dialog
@@ -168,6 +169,7 @@ class AutoRechartPage(BaseOutputPage):
                 f"{I18N_Prefix}.ui_select_chart_confirm_video_button"
             ),
             select_file_button_length=170,
+            select_file_filter="video",
         )
         self.content_layout.addWidget(self.chart_confirm_video_input)
 
@@ -194,10 +196,27 @@ class AutoRechartPage(BaseOutputPage):
         self.chart_confirm_video_input.media_loaded.connect(self.on_std_input_selected)
 
     def on_std_input_selected(self, error_msg: str) -> None:
-        # Show error in popup window
         if len(error_msg) > 0:
-            show_notify_dialog(i18n.t("app.auto_rechart_page.dialog_title"), error_msg)
+            # 详细探测结果写日志，弹窗只给可读提示
+            self.append_output_log(
+                self.chart_confirm_video_input.last_error_detail or error_msg
+            )
+            show_notify_dialog(i18n.t(f"{I18N_Prefix}.dialog_title"), error_msg)
+            self._reset_confirm_video_state()
             return
+
+        media_type = self.chart_confirm_video_input.selected_file_type
+        if media_type not in (
+            MediaType.VIDEO_WITH_AUDIO,
+            MediaType.VIDEO_WITHOUT_AUDIO,
+        ):
+            show_notify_dialog(
+                i18n.t(f"{I18N_Prefix}.dialog_title"),
+                i18n.t(f"{I18N_Prefix}.warning_video_required"),
+            )
+            self._reset_confirm_video_state()
+            return
+
         # 更新 Song Name
         self.song_name_line_edit.setText(
             Path(self.chart_confirm_video_input.get_path()).stem
@@ -210,6 +229,13 @@ class AutoRechartPage(BaseOutputPage):
         self._update_video_range_visualizer()
         # # 根据预设fps阈值自动切换 ReID
         # self._toggle_reid_by_fps_threshold()
+
+    def _reset_confirm_video_state(self) -> None:
+        """清掉由确认视频派生的页面状态（探测失败/非视频文件时调用）。"""
+
+        self.song_name_line_edit.clear()
+        self.taskname_line_edit.clear()
+        self._update_video_range_visualizer()
 
     # def _toggle_reid_by_fps_threshold(self) -> None:
     #     fps = self.chart_confirm_video_input.selected_video_fps
@@ -659,6 +685,23 @@ class AutoRechartPage(BaseOutputPage):
 
         try:
             self.submit_button.setEnabled(False)
+
+            # 标准化开启时必须有有效视频，先给明确提示，避免落到 pydantic 报错
+            if self.enable_standardize_check_box.isChecked():
+                media_type = self.chart_confirm_video_input.selected_file_type
+                if (
+                    not self.chart_confirm_video_input.get_path()
+                    or media_type
+                    not in (
+                        MediaType.VIDEO_WITH_AUDIO,
+                        MediaType.VIDEO_WITHOUT_AUDIO,
+                    )
+                ):
+                    show_notify_dialog(
+                        i18n.t(f"{I18N_Prefix}.dialog_title"),
+                        i18n.t(f"{I18N_Prefix}.warning_video_required"),
+                    )
+                    return
 
             raw_data = {
                 # common
