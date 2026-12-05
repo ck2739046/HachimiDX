@@ -7,7 +7,7 @@ from typing import Any
 from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
 
 from src.core.schemas.op_result import OpResult, err, ok
-from src.core.tools import generate_uid
+from src.core.tools import generate_unique_uid
 from src.core.tools.worker_result import read_worker_result
 
 from .path_manage import PathManage
@@ -84,6 +84,11 @@ class ProcessManager(QObject):
     # Public operations
     # -------------------
 
+    def is_runner_id_taken(self, runner_id: str) -> bool:
+        """该 runner_id 是否已被运行中的进程占用。"""
+
+        return str(runner_id).strip() in self._procs
+
     def start(
         self,
         cmd: list[str],
@@ -91,20 +96,14 @@ class ProcessManager(QObject):
         runner_id: str | None = None,
     ) -> OpResult[str]:
 
-        if not runner_id:
-            # 尝试生成 runner_id
-            for attempt in range(3):
-                runner_id = generate_uid()
-                if runner_id not in self._procs:
-                    break
-            else:
-                return err("Failed to generate unique runner_id.")
-        else:
-            # 指定了 runner_id
-            if runner_id in self._procs:
-                return err(f"runner_id already exists: {runner_id}")
-
-        rid = str(runner_id).strip()
+        rid = str(runner_id or "").strip()
+        if not rid:
+            generated = generate_unique_uid(self.is_runner_id_taken)
+            if not generated.is_ok:
+                return generated
+            rid = generated.value
+        elif self.is_runner_id_taken(rid):
+            return err(f"runner_id already exists: {rid}")
 
         process = QProcess(self)
         process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)

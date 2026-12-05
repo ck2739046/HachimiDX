@@ -7,7 +7,7 @@ from typing import Optional
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from src.core.schemas.op_result import OpResult, err, ok
-from src.core.tools import generate_uid
+from src.core.tools import generate_unique_uid
 
 from . import process_manager_api
 
@@ -100,13 +100,10 @@ class TaskScheduler(QObject):
         if task_type not in self._registry:
             return err(f"Task type not registered: {task_type}")
 
-        # 尝试生成 runner_id
-        for attempt in range(3):
-            rid = generate_uid()
-            if rid not in self._tasks:
-                break
-        else:
-            return err("Failed to generate unique runner_id.")
+        generated = generate_unique_uid(lambda candidate: candidate in self._tasks)
+        if not generated.is_ok:
+            return generated
+        rid = generated.value
 
         info = TaskInfo(
             runner_id=rid,

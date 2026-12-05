@@ -12,6 +12,7 @@ from importlib import import_module
 _LAZY_EXPORTS: dict[str, str] = {
     # uid_generation.py
     "generate_uid": ".uid_generation",
+    "generate_unique_uid": ".uid_generation",
     # pydantic_validation.py
     "validate_pydantic": ".pydantic_validation",
     # validate_windows_filename.py

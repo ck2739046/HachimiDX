@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from src.core.schemas.op_result import OpResult, err
-from src.core.tools import generate_uid
+from src.core.tools import generate_unique_uid
 from src.core.tools.worker_result import WORKER_RESULT_FLAG
 
 from .path_manage import PathManage
@@ -70,18 +70,10 @@ def start(
     if rid is not None:
         return _start_once(rid)
 
-    last_error: OpResult[str] | None = None
-    for _ in range(3):
-        started = _start_once(generate_uid())
-        if started.is_ok:
-            return started
-
-        # runner_id 冲突（极罕见）时重试；其它错误原样返回
-        last_error = started
-        if "already exists" not in (started.error_msg or ""):
-            return started
-
-    return err("Failed to allocate a unique runner_id for worker", inner=last_error)
+    generated = generate_unique_uid(mgr.is_runner_id_taken)
+    if not generated.is_ok:
+        return generated
+    return _start_once(generated.value)
 
 
 def cancel(runner_id: str) -> OpResult[None]:
