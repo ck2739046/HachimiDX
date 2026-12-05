@@ -366,7 +366,7 @@ en_US:
       media_input_probe_widget:
       
         ui_select_input_file_button: "Select Media File"
-        warning_ffprobe_inspect_failed: "Media inspection failed. Error:\n%{error_msg}"
+        warning_ffprobe_inspect_failed: "Unable to read the file. It may be corrupted or not a valid audio/video file."
         
         ui_ffprobe_inspect_prefix: "File Info"
         ui_ffprobe_inspect_help: "Info detected by FFprobe"
@@ -645,6 +645,9 @@ en_US:
           Filename only, do not include full file path or file extension.
         ui_submit_button: "Submit"
         ui_taskname_placeholder: "Input the task name (Optional)"
+
+        # ---- File Probe ----
+        warning_select_valid_media: "Please select a valid media file first."
 
         # ---- Submit Button ----
         warning_task_submit_failed: "Task submit failed.\n\n%{error}"

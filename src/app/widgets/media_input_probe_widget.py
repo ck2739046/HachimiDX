@@ -41,6 +41,8 @@ class MediaInputProbeWidget(QWidget):
         self.selected_file_duration = None
         self.selected_file_type = MediaType.UNKNOWN
         self.selected_video_fps = None
+        # 最近一次探测失败的详细 OpResult（给页面写日志用，不放进弹窗）
+        self.last_error_detail = ""
 
         self._init_ui(
             select_file_button_help,
@@ -123,11 +125,9 @@ class MediaInputProbeWidget(QWidget):
             self.selected_video_fps = None
             # 检测失败不展示信息行
             self.probe_result_row.setVisible(False)
-            # emit signal
-            error_msg = i18n.t(
-                f"{I18N_Prefix}.warning_ffprobe_inspect_failed",
-                error_msg=print_op_result(result),
-            )
+            # 详细 OpResult 留给页面写日志，弹窗只给可读提示
+            self.last_error_detail = print_op_result(result)
+            error_msg = i18n.t(f"{I18N_Prefix}.warning_ffprobe_inspect_failed")
             self.media_loaded.emit(error_msg)
             return
 
@@ -154,6 +154,7 @@ class MediaInputProbeWidget(QWidget):
         display_text = self._build_probe_result_text(ffprobe_result)
         self.probe_result_display_label.setText(display_text)
         self.probe_result_row.setVisible(True)
+        self.last_error_detail = ""
         # emit signal
         self.media_loaded.emit("")
 
@@ -189,6 +190,7 @@ class MediaInputProbeWidget(QWidget):
         self.selected_file_duration = None
         self.selected_file_type = MediaType.UNKNOWN
         self.selected_video_fps = None
+        self.last_error_detail = ""
 
     def set_path(self, path: str) -> None:
         """编程方式设置文件路径并自动触发 ffprobe 检测"""

@@ -100,6 +100,9 @@ class ArcadeTimingPage(BaseOutputPage):
     def on_target_input_selected(self, error_msg: str) -> None:
         self._on_file_changed()
         if len(error_msg) > 0:
+            self.append_output_log(
+                self.target_media_input.last_error_detail or error_msg
+            )
             show_notify_dialog(i18n.t(f"{I18N_Prefix}.dialog_title"), error_msg)
 
     def _on_reference_file_changed(self, text: str) -> None:

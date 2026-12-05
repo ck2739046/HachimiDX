@@ -63,6 +63,13 @@ class BaseOutputPage(QWidget):
             self.content_layout.addWidget(row)
         return row
 
+    def append_output_log(self, text: str) -> None:
+        """把多行文本逐行追加到日志区（跳过空行）。"""
+
+        for line in str(text).splitlines():
+            if line.strip():
+                self.output_widget.append_text(line)
+
 
 def _create_row_widget(*widgets, add_stretch=False):
     """

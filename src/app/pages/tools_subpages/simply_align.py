@@ -274,6 +274,9 @@ class SimplyAlignPage(BaseOutputPage):
     def on_target_input_selected(self, error_msg: str) -> None:
         self._set_quick_export_visible(False)
         if len(error_msg) > 0:
+            self.append_output_log(
+                self.target_media_input.last_error_detail or error_msg
+            )
             show_notify_dialog(
                 i18n.t(f"{I18N_Simply_Align_Prefix}.dialog_title"), error_msg
             )

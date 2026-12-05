@@ -355,10 +355,7 @@ class RunFFmpegPage(BaseOutputPage):
         选择文件后检测媒体信息的后续逻辑
         """
 
-        if len(err_msg) > 0:
-            show_notify_dialog(
-                i18n.t("app.tools_subpages.run_ffmpeg.dialog_title"), err_msg
-            )
+        probe_failed = len(err_msg) > 0
 
         # reset first
         self.delete_audio_check_box.blockSignals(True)
@@ -373,6 +370,19 @@ class RunFFmpegPage(BaseOutputPage):
         self.audio_overlay.show()
         # 根据媒体类型和删除音频状态刷新启用关系。
         self.update_media_panel_state()
+
+        if probe_failed:
+            # 详细检测结果写入日志，弹窗只给用户可读提示
+            self.append_output_log(self.media_input.last_error_detail or err_msg)
+            self.audio_format_combo_box.blockSignals(True)
+            self.audio_format_combo_box.clear()
+            self.audio_format_combo_box.blockSignals(False)
+            self.output_full_path_display.setText("")
+            self.output_filename_line_edit.clear()
+            show_notify_dialog(
+                i18n.t("app.tools_subpages.run_ffmpeg.dialog_title"), err_msg
+            )
+            return
 
         # 更新音频codec/bitrate可选项
         self.update_audio_format_combo_box()
@@ -660,9 +670,7 @@ class RunFFmpegPage(BaseOutputPage):
 
         result = M_Defs.get_audio_format_by_media_type(effective_type)
         if not result.is_ok:
-            show_notify_dialog(
-                i18n.t("app.tools_subpages.run_ffmpeg.dialog_title"), result.error_msg
-            )
+            # 媒体类型未知（探测失败）时静默清空，错误提示由加载流程统一给出
             self.audio_format_combo_box.blockSignals(False)
             return
 
@@ -685,10 +693,21 @@ class RunFFmpegPage(BaseOutputPage):
         else:
             output_filename = self.output_filename_line_edit.text().strip()
 
+        input_path = self.media_input.get_path()
+        audio_format = self.audio_format_combo_box.currentText().strip()
+        # 没有有效素材（未选择 / 探测失败）时不拼路径，避免派生错误反复弹窗
+        if (
+            not input_path
+            or not audio_format
+            or self.media_input.selected_file_type == MediaType.UNKNOWN
+        ):
+            self.output_full_path_display.setText("")
+            return err("media input is not ready")
+
         result = M_Defs.build_full_output_path(
-            input_path=self.media_input.get_path(),
+            input_path=input_path,
             output_filename=output_filename,
-            audio_format=self.audio_format_combo_box.currentText(),
+            audio_format=audio_format,
         )
         if not result.is_ok:
             show_notify_dialog(
@@ -783,6 +802,18 @@ class RunFFmpegPage(BaseOutputPage):
 
         try:
             self.submit_button.setEnabled(False)
+
+            # 没有有效素材时直接提示，避免拿空的音频格式去拼输出路径
+            if (
+                self.media_input.selected_file_type == MediaType.UNKNOWN
+                or not self.media_input.get_path()
+                or not self.audio_format_combo_box.currentText().strip()
+            ):
+                show_notify_dialog(
+                    i18n.t("app.tools_subpages.run_ffmpeg.dialog_title"),
+                    i18n.t("app.tools_subpages.run_ffmpeg.warning_select_valid_media"),
+                )
+                return
 
             # 手动触发完整输出路径更新
             result = self.update_output_full_path_display()

@@ -365,7 +365,7 @@ zh_CN:
       media_input_probe_widget:
 
         ui_select_input_file_button: "选择媒体文件"
-        warning_ffprobe_inspect_failed: "媒体检测失败。错误信息：\n%{error_msg}"
+        warning_ffprobe_inspect_failed: "无法读取该文件，可能已损坏或不是有效的音视频文件。"
         
         ui_ffprobe_inspect_prefix: "文件信息"
         ui_ffprobe_inspect_help: "使用 FFprobe 检测得到的信息。"
@@ -635,7 +635,10 @@ zh_CN:
           仅文件名，不要包含完整文件路径，或者文件扩展名。
         ui_submit_button: "提交"
         ui_taskname_placeholder: "输入任务名称 (可选)"
-        
+
+        # ---- File Probe ----
+        warning_select_valid_media: "请先选择有效的媒体文件。"
+
         # ---- Submit Button ----
         warning_task_submit_failed: "任务提交失败。\n\n%{error}"
         notice_task_submit_success: "任务已提交: %{task_id}"
