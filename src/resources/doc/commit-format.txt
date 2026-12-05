@@ -1,3 +1,5 @@
+commit title 类型：
+
 feat      新增能力：用户或外部能感知到的新行为。
           例：feat(app): 记忆窗口最大化状态
           例：feat(install): 新增安装结果交接文件
@@ -40,3 +42,18 @@ chore     周边杂活：版本号、删死代码、脚本微调、翻译补全�
 revert    回滚。subject 写被回滚提交的 subject。
           例：revert: feat(app): 记忆窗口最大化状态
           body 必须写：This reverts commit <sha>.
+
+commit description 风格：
+
+在任何时候，本条 commit desc 都应该简单总结**本 commit 的**全体代码变更，而不是仅关注局部；也不是总结整个工作区或后续提交。
+可以加上值得记录的契约/决策/行为/技术细节等信息，以 bullet point 形式，在全体代码变更的简单总结的后面列出。
+bullet point 自行判断是否值得添加，如果没什么可写的，可以不写 bullet point。
+如果本条 commit 包含的代码变更包含多次内部修改，最后的 commit 不应该反映内部变更历史。类似于 clean room。
+
+commit 描述边界：
+
+- 只描述本 commit 实际包含的变更；每一条 bullet 都应能在 `git show <commit>` 的 diff 中找到依据。
+- 不要写“本次不包含 / 尚未接入 / 后续 / 下一步 / TODO / 暂不 / 暂未”等关于未提交或未来工作的内容；这些属于 PR 描述、issue 或工作区说明。
+- 不要写其他 commit 已经完成或将要完成的改动，即使是在解释先后关系或范围边界。
+- 需要说明范围时，只写本 commit 已经做到的事，不写“还没有做什么”。
+- 反例：`本次仅新增组件，不包含页面接入`；正例：`新增组件并在 app.widgets 导出`。
