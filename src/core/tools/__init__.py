@@ -30,6 +30,10 @@ _LAZY_EXPORTS: dict[str, str] = {
     # install_script_launch.py
     "InstallAction": ".install_script_launch",
     "launch_install_script": ".install_script_launch",
+    # worker_result.py
+    "extract_worker_result_path": ".worker_result",
+    "write_worker_result": ".worker_result",
+    "read_worker_result": ".worker_result",
     # native_stream.py
     "OutputStreamDecoder": ".native_stream",
     "strip_ansi": ".native_stream",
