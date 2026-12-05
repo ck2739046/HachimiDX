@@ -109,6 +109,18 @@ class AllServices:
                 except OSError:
                     pass
 
+        # worker 结果文件只在当前会话内有效，启动时清掉上一次会话的残留
+        try:
+            for f in PathManage.WORKER_RESULTS_DIR.iterdir():
+                if not f.is_file():
+                    continue
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        except OSError:
+            pass
+
         cls._is_pre_initialized = True
         return ok()
 

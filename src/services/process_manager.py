@@ -8,7 +8,9 @@ from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtSignal
 
 from src.core.schemas.op_result import OpResult, err, ok
 from src.core.tools import generate_uid
+from src.core.tools.worker_result import read_worker_result
 
+from .path_manage import PathManage
 from .watchdog import kill_process_tree
 
 
@@ -20,6 +22,8 @@ class RunnerEnded:
     cancelled: bool = False
     error_msg: str | None = None
     error_raw: Any = None
+    # 通过 --result-json 回传的业务结果；worker 未要求结果或结果文件缺失时为 None
+    result: OpResult[Any] | None = None
 
 
 class ProcessManagerSignals(QObject):
@@ -34,6 +38,7 @@ class ProcessManager(QObject):
     - Own all QProcess instances.
     - Assign/accept runner_id.
     - Forward raw stdout/stderr bytes with runner_id and stream.
+    - Read the optional worker result file derived from runner_id.
     - Emit ended signal with runner_id.
 
     Singleton lifecycle:
@@ -79,7 +84,12 @@ class ProcessManager(QObject):
     # Public operations
     # -------------------
 
-    def start(self, cmd: list[str], *, runner_id: str | None = None) -> OpResult[str]:
+    def start(
+        self,
+        cmd: list[str],
+        *,
+        runner_id: str | None = None,
+    ) -> OpResult[str]:
 
         if not runner_id:
             # 尝试生成 runner_id
@@ -225,6 +235,7 @@ class ProcessManager(QObject):
         cancelled = runner_id in self._cancel_requested
         crashed = exit_status == QProcess.ExitStatus.CrashExit
         error_msg = self._last_error.get(runner_id)
+        result = self._load_result(runner_id)
 
         ended = RunnerEnded(
             runner_id=runner_id,
@@ -232,6 +243,7 @@ class ProcessManager(QObject):
             crashed=bool(crashed),
             cancelled=bool(cancelled),
             error_msg=error_msg,
+            result=result,
         )
         self._emit_and_cleanup_ended(runner_id, ended)
 
@@ -257,12 +269,14 @@ class ProcessManager(QObject):
         if is_not_running:
             self._read_remaining_output(runner_id)
             self._flush_one_buffer(runner_id)
+            result = self._load_result(runner_id)
             ended = RunnerEnded(
                 runner_id=runner_id,
                 exit_code=None,
                 crashed=False,
                 cancelled=(runner_id in self._cancel_requested),
                 error_msg=self._last_error.get(runner_id),
+                result=result,
             )
             self._emit_and_cleanup_ended(runner_id, ended)
 
@@ -285,6 +299,27 @@ class ProcessManager(QObject):
 
         # 对每个进程的整棵进程树执行 psutil kill
         kill_process_tree(pid)
+
+    def _load_result(self, runner_id: str) -> OpResult[Any] | None:
+        """按 runner_id 推导结果路径并读取，读取后删除结果文件。
+
+        文件不存在视为该 runner 没有回传结果，返回 None；文件存在但读取/校验
+        失败时，read_worker_result() 会返回一个失败 OpResult。
+        """
+
+        result_path = PathManage.get_worker_result_path(runner_id)
+        if not result_path.is_file():
+            return None
+
+        try:
+            return read_worker_result(result_path)
+        finally:
+            # 结果已经读进内存，立即删除；读取失败也删除。
+            # 删除失败不影响本次结果，启动时会兜底清理残留。
+            try:
+                result_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def _emit_and_cleanup_ended(self, runner_id: str, ended: RunnerEnded) -> None:
         try:

@@ -33,6 +33,7 @@ class PathManage:
     ROOT_DIR: Path = Path(__file__).resolve().parents[2]  # 往上三级目录
     DATA_DIR: Path = ROOT_DIR / "data"
     TEMP_DIR: Path = DATA_DIR / "temp"  # 如果为空自动创建
+    WORKER_RESULTS_DIR: Path = TEMP_DIR / "worker_results"
     RESOURCES_DIR: Path = ROOT_DIR / "src" / "resources"
     LOCALES_DIR: Path = RESOURCES_DIR / "locales"
     WORKERS_DIR: Path = ROOT_DIR / "src" / "services" / "workers"
@@ -111,6 +112,13 @@ class PathManage:
     }
     _MODEL_PRECISION_PATTERN = re.compile(r"^.+\.(fp16|fp32)\.[^.]+$")
     _NCNN_PRECISION_PATTERN = re.compile(r"^.+\.(fp16|fp32)_ncnn_model$")
+
+    @classmethod
+    def get_worker_result_path(cls, runner_id: str) -> Path:
+        rid = str(runner_id).strip()
+        if not rid:
+            raise ValueError("runner_id must not be empty")
+        return cls.WORKER_RESULTS_DIR / f"{rid}.json"
 
     @classmethod
     def get_source_model_paths(cls) -> ModelPaths:
