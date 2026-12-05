@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from src.core.schemas.media_config import MediaConfig_Definition, MediaType
 from src.core.schemas.media_config import MediaConfig_Definitions as M_Defs
 from src.core.schemas.op_result import OpResult, err, ok, print_op_result
+from src.core.schemas.options import labeled_options
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.core.tools import show_notify_dialog
 from src.services import MediaPipeline, SettingsManage, process_manager_api
@@ -14,14 +15,17 @@ from ...ui_style import UI_Style
 from ...widgets import (
     MediaInputProbeWidget,
     OverlayWidget,
+    SegmentOption,
     create_check_box,
     create_combo_box,
     create_divider,
     create_floating_notification,
     create_help_icon,
     create_label,
+    create_labeled_combo_box,
     create_line_edit,
     create_path_display,
+    create_segmented_radio_group,
     create_stated_button,
     create_vertical_divider,
 )
@@ -50,7 +54,7 @@ class RunFFmpegPage(BaseOutputPage):
         # audio widgets
         self.audio_format_combo_box = None
         self.audio_bitrate_combo_box = None
-        self.audio_sample_rate_combo_box = None
+        self.audio_sample_rate_segmented = None
         self.audio_volume_line_edit = None
         self.audio_overlay = None
         # common widgets
@@ -212,7 +216,7 @@ class RunFFmpegPage(BaseOutputPage):
         self._add_column_row(
             audio_body,
             audio_sample_rate_label,
-            self.audio_sample_rate_combo_box,
+            self.audio_sample_rate_segmented,
             audio_sample_rate_help,
         )
         self._add_column_row(
@@ -442,22 +446,19 @@ class RunFFmpegPage(BaseOutputPage):
             check_box.blockSignals(False)
 
     def _update_center_crop_visibility(self, *_) -> None:
-        """分辨率为 original 时居中裁剪不生效，隐藏对应控件。"""
+        """分辨率选第一项（保持不变）时居中裁剪不生效，隐藏对应控件。"""
 
-        is_original = (
-            str(self.video_resolution_combo_box.currentText()).strip().lower()
-            == "original"
-        )
+        is_unchanged = self.video_resolution_combo_box.currentData() == 0
 
         for widget in (
             self.video_center_crop_label,
             self.video_center_crop_check_box,
             self.video_center_crop_help,
         ):
-            widget.setVisible(not is_original)
+            widget.setVisible(not is_unchanged)
 
         # 整行一起隐藏，否则布局会留下空行间距
-        self.video_center_crop_label.parentWidget().setVisible(not is_original)
+        self.video_center_crop_label.parentWidget().setVisible(not is_unchanged)
 
     def _on_delete_option_toggled(self) -> None:
         """delete_audio / delete_video 互斥联动，并刷新受影响的 UI 状态。"""
@@ -528,22 +529,20 @@ class RunFFmpegPage(BaseOutputPage):
         self._sync_video_quality_combo()
 
         # video resolution combo box
-        self.video_resolution_combo_box = self._create_ffmpeg_widget(
-            widget_type="combo_box",
-            param=M_Defs.video_side_resolution,
+        self.video_resolution_combo_box = create_labeled_combo_box(
+            labeled_options(M_Defs.video_side_resolution),
+            default_value=M_Defs.video_side_resolution.default,
             length=110,
-            transfer_fn=self.transfer_res,
         )
         # center crop check box
         self.video_center_crop_check_box = self._create_ffmpeg_widget(
             widget_type="check_box", param=M_Defs.video_center_crop
         )
         # video fps combo box
-        self.video_fps_combo_box = self._create_ffmpeg_widget(
-            widget_type="combo_box",
-            param=M_Defs.video_fps,
+        self.video_fps_combo_box = create_labeled_combo_box(
+            labeled_options(M_Defs.video_fps),
+            default_value=M_Defs.video_fps.default,
             length=90,
-            transfer_fn=self.transfer_fps,
         )
         # gop_optimize check box
         self.video_gop_optimize_check_box = self._create_ffmpeg_widget(
@@ -556,10 +555,22 @@ class RunFFmpegPage(BaseOutputPage):
         self.audio_bitrate_combo_box = self._create_ffmpeg_widget(
             widget_type="combo_box", param=M_Defs.audio_bitrate, length=70
         )
-        # audio sample_rate combo box
-        self.audio_sample_rate_combo_box = self._create_ffmpeg_widget(
-            widget_type="combo_box", param=M_Defs.audio_sample_rate, length=80
+        # audio sample rate segmented
+        sample_rate_options = labeled_options(M_Defs.audio_sample_rate)
+        self.audio_sample_rate_segmented = create_segmented_radio_group(
+            [
+                SegmentOption(label=label, value=str(value))
+                for label, value in sample_rate_options
+            ]
         )
+        default_sample_rate = M_Defs.audio_sample_rate.default
+        if default_sample_rate is not None:
+            for index, (_, value) in enumerate(sample_rate_options):
+                if value == default_sample_rate:
+                    self.audio_sample_rate_segmented.setCurrentIndex(
+                        index, animate=False
+                    )
+                    break
         # audio volume line edit
         min, max, default = (
             M_Defs.audio_volume.constraints["ge"],
@@ -596,16 +607,12 @@ class RunFFmpegPage(BaseOutputPage):
         widget_type: str,
         param: MediaConfig_Definition,
         length: int | None = None,
-        transfer_fn=None,
     ):
 
         if widget_type == "combo_box":
             options = param.constraints["options"]
             default = param.default
             default_index = options.index(default)
-            if transfer_fn:
-                options = transfer_fn(options)
-                default = transfer_fn(default)
             combo_box = create_combo_box(
                 length=length, items=options, default_index=default_index
             )
@@ -720,46 +727,6 @@ class RunFFmpegPage(BaseOutputPage):
         self.output_full_path_display.setText(final_output_path)
         return ok(final_output_filename)
 
-    def transfer_res(self, input_data):
-
-        if str(input_data) == "0":
-            return "original"
-        if str(input_data) == "original":
-            return 0
-        if "×" in str(input_data):
-            return str(input_data).split("×")[0]
-
-        if isinstance(input_data, list):
-            output_data = []
-            for text in input_data:
-                if str(text) == "0":
-                    output_data.append("original")
-                else:
-                    output_data.append(f"{text}×{text}")
-
-            return output_data
-
-        return input_data
-
-    def transfer_fps(self, input_data):
-
-        if str(input_data) == "0":
-            return "original"
-        if str(input_data) == "original":
-            return 0
-
-        if isinstance(input_data, list):
-            output_data = []
-            for text in input_data:
-                if str(text) == "0":
-                    output_data.append("original")
-                else:
-                    output_data.append(str(text))
-
-            return output_data
-
-        return input_data
-
     def _resolve_adjust_start_trim(self) -> float | None:
         """正数 → start (trim), 其他 → None"""
         v = self.common_adjust_start_line_edit.text().strip()
@@ -830,15 +797,13 @@ class RunFFmpegPage(BaseOutputPage):
                 M_Defs.video_quality.key: try_int(
                     self.video_quality_combo_box.currentText().strip()
                 ),
-                M_Defs.video_side_resolution.key: self.transfer_res(
-                    self.video_resolution_combo_box.currentText().strip()
+                M_Defs.video_side_resolution.key: (
+                    self.video_resolution_combo_box.currentData()
                 ),
-                # 分辨率选 original 时控件被隐藏，但勾选状态会残留，此处照常提交；
-                # 后端 build_ffmpeg_cmd 只在设置了目标分辨率时生成滤镜，故 original 下该参数自然无效
+                # 分辨率选保持不变项时控件被隐藏，但勾选状态会残留，此处照常提交；
+                # 后端 build_ffmpeg_cmd 只在设置了目标分辨率时生成滤镜，故保持不变时该参数自然无效
                 M_Defs.video_center_crop.key: self.video_center_crop_check_box.isChecked(),
-                M_Defs.video_fps.key: self.transfer_fps(
-                    self.video_fps_combo_box.currentText().strip()
-                ),
+                M_Defs.video_fps.key: self.video_fps_combo_box.currentData(),
                 M_Defs.video_gop_optimize.key: self.video_gop_optimize_check_box.isChecked(),
                 M_Defs.delete_audio.key: self.delete_audio_check_box.isChecked(),
                 M_Defs.delete_video.key: self.delete_video_check_box.isChecked(),
@@ -846,7 +811,7 @@ class RunFFmpegPage(BaseOutputPage):
                 M_Defs.audio_format.key: self.audio_format_combo_box.currentText().strip(),
                 M_Defs.audio_bitrate.key: self.audio_bitrate_combo_box.currentText().strip(),
                 M_Defs.audio_sample_rate.key: try_int(
-                    self.audio_sample_rate_combo_box.currentText().strip()
+                    self.audio_sample_rate_segmented.currentValue()
                 ),
                 M_Defs.audio_volume.key: try_int(
                     self.audio_volume_line_edit.text().strip()

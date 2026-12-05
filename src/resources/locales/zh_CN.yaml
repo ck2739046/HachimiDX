@@ -546,10 +546,11 @@ zh_CN:
 
           注意：同一数值在不同编码器上代表的质量不同。
         ui_video_resolution_label: "视频分辨率"
+        ui_video_unchanged_label: "保持原样"
         ui_video_resolution_help: |
           设置输出视频的分辨率
 
-          original：保持原始分辨率
+          第一项：保持原始分辨率
           其他选项：保持原始比例, 缩放至目标尺寸
         ui_video_center_crop_label: "居中裁剪"
         ui_video_center_crop_help: |
@@ -558,12 +559,12 @@ zh_CN:
           启用：裁切较长的一边，仅保留画面中心的正方形区域
           关闭：保留完整画面，不足处补黑边
 
-          注意: 分辨率为 original 时不生效
+          注意: 选择第一项时不生效
         ui_video_fps_label: "视频帧率"
         ui_video_fps_help: |
           设置输出视频的帧率
 
-          original：保持原始帧率
+          第一项：保持原始帧率
           其他选项：重采样至目标帧率
         ui_video_gop_optimize_label: "优化 GOP"
         ui_video_gop_optimize_help: |

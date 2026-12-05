@@ -5,6 +5,7 @@ from typing import Literal
 
 from ..tools import validate_windows_filename
 from .op_result import OpResult, err, ok
+from .options import I18nLabel
 
 
 class MediaType(str, Enum):
@@ -34,8 +35,10 @@ class MediaConfig_Definition:
             - "le": int, maximum value (inclusive)
             - "lt": int, maximum value (exclusive)
             - "options": list of allowed values
+            - "options_labels": mapping from option value to display label or I18nLabel
         For str:
             - "options": list of allowed strings
+            - "options_labels": mapping from option value to display label or I18nLabel
         For path:
             - "must_exist": bool
         For bool:
@@ -148,7 +151,10 @@ class MediaConfig_Definitions:
         type="int",
         group="audio",
         default=44100,
-        constraints={"options": [44100, 48000]},
+        constraints={
+            "options": [44100, 48000],
+            "options_labels": {44100: "44.1K", 48000: "48K"},
+        },
     )
 
     audio_volume = MediaConfig_Definition(
@@ -178,8 +184,20 @@ class MediaConfig_Definitions:
         key="video_side_resolution",
         type="int",
         group="video",
-        default=0,  # original
-        constraints={"options": [0, 480, 720, 1080, 1440, 2160]},
+        default=0,  # as-is
+        constraints={
+            "options": [0, 480, 720, 1080, 1440, 2160],
+            "options_labels": {
+                0: I18nLabel(
+                    "app.tools_subpages.run_ffmpeg.ui_video_unchanged_label"
+                ),
+                480: "480×480",
+                720: "720×720",
+                1080: "1080×1080",
+                1440: "1440×1440",
+                2160: "2160×2160",
+            },
+        },
     )
 
     video_center_crop = MediaConfig_Definition(
@@ -190,8 +208,17 @@ class MediaConfig_Definitions:
         key="video_fps",
         type="int",
         group="video",
-        default=0,  # original
-        constraints={"options": [0, 30, 60]},
+        default=0,  # as-is
+        constraints={
+            "options": [0, 30, 60],
+            "options_labels": {
+                0: I18nLabel(
+                    "app.tools_subpages.run_ffmpeg.ui_video_unchanged_label"
+                ),
+                30: "30",
+                60: "60",
+            },
+        },
     )
 
     video_gop_optimize = MediaConfig_Definition(
