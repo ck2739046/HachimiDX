@@ -42,8 +42,8 @@ from .base_output_page import BaseOutputPage
 from .settings_page_sub_model_infer import (
     InferenceDeviceItem,
     ModelInferenceView,
+    device_items_from_worker_value,
     inspect_model,
-    parse_inference_device_results,
 )
 from .settings_status import (
     EnvironmentStatus,
@@ -58,6 +58,9 @@ I18N_Prefix = "app.settings_page"
 
 # 自动标签列：最长字段文字 + 固定留白，新增/删除行后自动重新计算
 _LABEL_TEXT_OFFSET = 40
+
+# 这些 worker 必须把结果回传给主程序（--result-json）；convert 只靠退出码 + 复检
+_RESULT_WORKER_TYPES = frozenset({"check", "check_ffmpeg_encoder"})
 
 # 语言设置的值是内部代码，界面显示可读名称
 _LANGUAGE_LABELS = {
@@ -853,7 +856,9 @@ class SettingsPage(BaseOutputPage):
         backend: str | None,
         action_name: str,
     ) -> bool:
-        result = process_manager_api.start(cmd)
+        result = process_manager_api.start(
+            cmd, need_result=worker_type in _RESULT_WORKER_TYPES
+        )
         if not result.is_ok:
             self._on_worker_start_failed(worker_type)
             self._report_failure(
@@ -1080,9 +1085,14 @@ class SettingsPage(BaseOutputPage):
         self.inference_device_combo_box.setVisible(True)
         self.inference_device_row.setVisible(True)
 
-    def _refresh_inference_device_ui_after_check(self, backend: str) -> bool:
-        recent_output = self.output_widget.get_recent_lines(8)
-        items = parse_inference_device_results(recent_output, backend)
+    def _refresh_inference_device_ui_after_check(self, backend: str, ended) -> bool:
+        worker_result = getattr(ended, "result", None)
+        worker_value = (
+            worker_result.value
+            if worker_result is not None and worker_result.is_ok
+            else None
+        )
+        items = device_items_from_worker_value(worker_value, backend)
         self._cached_device_items = items
         self._last_checked_backend = backend
         if not items:
@@ -1253,10 +1263,21 @@ class SettingsPage(BaseOutputPage):
             self._sync_ui_state()
             return
 
+        worker_result = getattr(ended, "result", None)
+        if worker_result is None or not worker_result.is_ok:
+            # 退出码是 0 但结果文件缺失/损坏：检查结论不可用，按失败处理
+            self._set_environment_status(EnvironmentStatus.UNAVAILABLE)
+            self.inference_device_row.setVisible(False)
+            self._set_model_status(None)
+            self._set_inference_hint(InferenceHintStatus.HIDDEN)
+            self._report_check_failure(backend, ended)
+            self._sync_ui_state()
+            return
+
         self.output_widget.append_text(
             i18n.t(f"{I18N_Prefix}.notice_check_pass", backend=backend or "")
         )
-        if not self._refresh_inference_device_ui_after_check(backend or ""):
+        if not self._refresh_inference_device_ui_after_check(backend or "", ended):
             self._set_environment_status(EnvironmentStatus.UNAVAILABLE)
             self._set_model_status(None)
             self._set_inference_hint(InferenceHintStatus.HIDDEN)
@@ -1284,6 +1305,18 @@ class SettingsPage(BaseOutputPage):
         if error_msg:
             details.append(
                 i18n.t(f"{I18N_Prefix}.log_detail_error", error=error_msg)
+            )
+        worker_result = getattr(ended, "result", None)
+        if worker_result is None:
+            details.append(
+                i18n.t(f"{I18N_Prefix}.log_detail_worker_result_missing")
+            )
+        elif not worker_result.is_ok:
+            details.append(
+                i18n.t(
+                    f"{I18N_Prefix}.log_detail_error",
+                    error=worker_result.error_msg or worker_result.source,
+                )
             )
         title = i18n.t(
             f"{I18N_Prefix}.log_title_check_failed", backend=backend or ""

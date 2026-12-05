@@ -1,8 +1,6 @@
-import json
 from dataclasses import dataclass
 
 from src.core.schemas.model_inference_config import (
-    INFERENCE_DEVICE_RESULT_PREFIX,
     get_model_backend_id,
     get_model_group,
 )
@@ -27,63 +25,58 @@ class ModelInferenceView:
     detail: str | None = None
 
 
-def parse_inference_device_results(
-    recent_output: str, backend: str
+def device_items_from_worker_value(
+    worker_value: object, backend: str
 ) -> list[InferenceDeviceItem]:
-    prefix = INFERENCE_DEVICE_RESULT_PREFIX
+    """把 check_device_worker 的 result.value 转成 UI 设备项。
+
+    输入形如 ``{"runtime": "onnx_cuda", "devices": [{"device_id": ..., ...}]}``；
+    这里只做形状校验，并按后端过滤/规范化（规范化依赖 services 层）。
+    """
+
+    if not isinstance(worker_value, dict):
+        return []
+
+    devices = worker_value.get("devices")
+    if not isinstance(devices, list):
+        return []
+
     results: list[InferenceDeviceItem] = []
     seen_device_ids: set[str] = set()
 
-    for raw_line in recent_output.splitlines():
-        line = raw_line.strip()
-        if not line.startswith(prefix):
+    for device in devices:
+        if not isinstance(device, dict):
+            continue
+        device_id = device.get("device_id")
+        name = device.get("name")
+        half = device.get("half")
+        if (
+            not isinstance(device_id, str)
+            or not isinstance(name, str)
+            or type(half) is not bool
+        ):
+            continue
+        device_id = device_id.strip()
+        name = name.strip()
+        if not device_id or not name:
+            continue
+        if not ModelInferenceManage.is_inference_device_supported_by_backend(
+            backend, device_id
+        ):
             continue
 
-        try:
-            devices = json.loads(line[len(prefix) :].strip())
-        except json.JSONDecodeError:
+        normalized_id = ModelInferenceManage.normalize_inference_device_id(device_id)
+        if normalized_id is None or normalized_id in seen_device_ids:
             continue
 
-        if not isinstance(devices, dict):
-            continue
-        devices = devices.get("devices")
-        if not isinstance(devices, list):
-            continue
-        for device in devices:
-            if not isinstance(device, dict):
-                continue
-            device_id = device.get("device_id")
-            name = device.get("name")
-            half = device.get("half")
-            if (
-                not isinstance(device_id, str)
-                or not isinstance(name, str)
-                or type(half) is not bool
-            ):
-                continue
-            device_id = device_id.strip()
-            name = name.strip()
-            if not device_id or not name:
-                continue
-            if not ModelInferenceManage.is_inference_device_supported_by_backend(
-                backend, device_id
-            ):
-                continue
-
-            normalized_id = ModelInferenceManage.normalize_inference_device_id(
-                device_id
+        seen_device_ids.add(normalized_id)
+        results.append(
+            InferenceDeviceItem(
+                device_id=normalized_id,
+                name=name,
+                half_supported=half,
             )
-            if normalized_id is None or normalized_id in seen_device_ids:
-                continue
-
-            seen_device_ids.add(normalized_id)
-            results.append(
-                InferenceDeviceItem(
-                    device_id=normalized_id,
-                    name=name,
-                    half_supported=half,
-                )
-            )
+        )
 
     return results
 

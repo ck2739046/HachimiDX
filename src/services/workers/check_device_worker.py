@@ -1,6 +1,6 @@
 import io
-import json
 import sys
+import traceback
 from pathlib import Path
 
 # 解决 Windows 控制台 Unicode 编码问题
@@ -23,8 +23,12 @@ if root not in sys.path:
     sys.path.insert(0, root)
 
 
-from src.core.schemas.model_inference_config import INFERENCE_DEVICE_RESULT_PREFIX
-from src.core.tools import redirect_native_stderr
+from src.core.schemas.op_result import OpResult, err, ok
+from src.core.tools import (
+    extract_worker_result_path,
+    redirect_native_stderr,
+    write_worker_result,
+)
 from src.services import I18nManage
 
 # worker 子进程没有经过 I18nManage.init(), 这里按父进程传入的 locale 环境变量初始化
@@ -37,7 +41,7 @@ from src.core.check_device.check_onnx_dml import check as check_onnx_dml
 from src.core.check_device.check_trt import check as check_tensorrt
 
 
-def main(runtime: str) -> bool:
+def _collect_devices(runtime: str) -> OpResult[dict]:
     runtime_norm = str(runtime or "").strip().lower()
 
     devices = None
@@ -52,34 +56,50 @@ def main(runtime: str) -> bool:
     elif runtime_norm == "ncnn":
         devices = check_ncnn_vulkan()
     else:
-        print(f"Unknown runtime: {runtime}")
-        return False
+        return err(f"Unknown runtime: {runtime}")
 
     if devices is None:
-        return False
+        return err(f"Device check returned no result for runtime: {runtime_norm}")
 
-    if not devices:
-        return False
     successful_devices = [device for device in devices if device.error is None]
     if not successful_devices:
-        return False
-    print(
-        INFERENCE_DEVICE_RESULT_PREFIX
-        + json.dumps(
-            {
-                "devices": [
-                    {
-                        "device_id": device.device_id,
-                        "name": device.name,
-                        "half": device.half,
-                    }
-                    for device in successful_devices
-                ],
-            },
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
+        return err(f"No available device for runtime: {runtime_norm}")
+
+    return ok(
+        {
+            "runtime": runtime_norm,
+            "devices": [
+                {
+                    "device_id": device.device_id,
+                    "name": device.name,
+                    "half": device.half,
+                }
+                for device in successful_devices
+            ],
+        }
     )
+
+
+def main(runtime: str, result_path: Path | None) -> bool:
+    try:
+        result = _collect_devices(runtime)
+    except Exception as exc:
+        traceback.print_exc()
+        result = err("Unexpected error while checking devices", error_raw=exc)
+
+    if result_path is not None:
+        written = write_worker_result(result_path, result)
+        if not written.is_ok:
+            print(f"[CHECK_DEVICE_WORKER] [ERROR] {written.error_msg}")
+            if written.error_raw:
+                print(f"[CHECK_DEVICE_WORKER] [DETAIL] {written.error_raw}")
+
+    if not result.is_ok:
+        print(f"[CHECK_DEVICE_WORKER] [ERROR] {result.error_msg}")
+        return False
+
+    for device in result.value["devices"]:
+        print(f"Detected device: {device['device_id']} ({device['name']})")
 
     return True
 
@@ -90,11 +110,27 @@ if __name__ == "__main__":
     native_stderr = redirect_native_stderr("check_device")
 
     try:
-        if len(sys.argv) <= 2:
-            print("No runtime argument provided. Exiting.")
+        parsed = extract_worker_result_path(sys.argv[2:])
+        if not parsed.is_ok:
+            print(f"[CHECK_DEVICE_WORKER] [ERROR] {parsed.error_msg}")
+            if parsed.error_raw:
+                print(f"[CHECK_DEVICE_WORKER] [DETAIL] {parsed.error_raw}")
             sys.exit(1)
 
-        result = main(sys.argv[2])
+        args, result_path = parsed.value
+        if not args:
+            print("No runtime argument provided. Exiting.")
+            if result_path is not None:
+                written = write_worker_result(
+                    result_path, err("No runtime argument provided.")
+                )
+                if not written.is_ok:
+                    print(f"[CHECK_DEVICE_WORKER] [ERROR] {written.error_msg}")
+                    if written.error_raw:
+                        print(f"[CHECK_DEVICE_WORKER] [DETAIL] {written.error_raw}")
+            sys.exit(1)
+
+        result = main(args[0], result_path)
         sys.exit(0 if result else 1)
     finally:
         native_stderr.close()
