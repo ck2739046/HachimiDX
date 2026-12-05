@@ -1,5 +1,9 @@
 """
 安装结果交接到 data/install_receipt.json
+
+receipt 的键名直接复用主程序 settings.json 的字段名（SettingsModel），
+主程序启动时会把它们原样交给 SettingsManage.set_many()。
+因此这里的键名必须与 src/core/schemas/settings_model.py 保持同步。
 """
 
 from __future__ import annotations
@@ -16,8 +20,8 @@ from .op_result import OpResult, err, ok
 def _build_payload(
     *,
     language: str | None,
-    backend: str | None,
-    ffmpeg_encoder: str | None,
+    model_backend: str | None,
+    ffmpeg_hw_encoder: str | None,
 ) -> dict[str, str]:
     """构造 JSON 内容，空字段直接省略。"""
 
@@ -26,10 +30,10 @@ def _build_payload(
     }
     if language:
         payload["language"] = language
-    if backend:
-        payload["backend"] = backend
-    if ffmpeg_encoder:
-        payload["ffmpeg_encoder"] = ffmpeg_encoder
+    if model_backend:
+        payload["model_backend"] = model_backend
+    if ffmpeg_hw_encoder:
+        payload["ffmpeg_hw_encoder"] = ffmpeg_hw_encoder
 
     return payload
 
@@ -38,8 +42,8 @@ def write_receipt(
     root: Path,
     *,
     language: str | None = None,
-    backend: str | None = None,
-    ffmpeg_encoder: str | None = None,
+    model_backend: str | None = None,
+    ffmpeg_hw_encoder: str | None = None,
 ) -> OpResult[Path]:
     """
     先写到 data/temp 的临时文件，再 os.replace 到目标路径。
@@ -52,8 +56,8 @@ def write_receipt(
     try:
         payload = _build_payload(
             language=language,
-            backend=backend,
-            ffmpeg_encoder=ffmpeg_encoder,
+            model_backend=model_backend,
+            ffmpeg_hw_encoder=ffmpeg_hw_encoder,
         )
         text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 

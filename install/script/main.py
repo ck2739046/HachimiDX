@@ -270,8 +270,8 @@ def install_lite() -> OpResult[None]:
     # 写入 receipt
     write_install_receipt(
         language=SELECTED_LANGUAGE,
-        backend=None,  # lite 版没有推理后端
-        ffmpeg_encoder=ffmpeg_encoder,
+        model_backend=None,  # lite 版没有推理后端
+        ffmpeg_hw_encoder=ffmpeg_encoder,
     )
 
     # 结束
@@ -353,8 +353,8 @@ def install(is_reinstall: bool = False) -> OpResult[None]:
     # 写入 receipt
     write_install_receipt(
         language=None if is_reinstall else SELECTED_LANGUAGE,
-        backend=MODEL_BACKEND_DISPLAY_NAMES.get(backend, backend),
-        ffmpeg_encoder=ffmpeg_encoder,
+        model_backend=MODEL_BACKEND_DISPLAY_NAMES.get(backend, backend),
+        ffmpeg_hw_encoder=ffmpeg_encoder,
     )
 
     # 结束
@@ -649,15 +649,15 @@ def detect_ffmpeg_encoder() -> str | None:
 
 def write_install_receipt(
     language: str | None,
-    backend: str | None,
-    ffmpeg_encoder: str | None,
+    model_backend: str | None,
+    ffmpeg_hw_encoder: str | None,
 ) -> None:
 
     result = write_receipt(
         ROOT,
         language=language,
-        backend=backend,
-        ffmpeg_encoder=ffmpeg_encoder,
+        model_backend=model_backend,
+        ffmpeg_hw_encoder=ffmpeg_hw_encoder,
     )
     if not result.is_ok:
         reason = "\n" + print_op_result(result)
