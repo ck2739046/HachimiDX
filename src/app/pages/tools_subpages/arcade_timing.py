@@ -44,6 +44,7 @@ class ArcadeTimingPage(BaseOutputPage):
         self.reference_path_display = None
         self.target_media_input = None
         self._reference_media_type = MediaType.UNKNOWN
+        self._reference_probe_detail = ""
 
         self.bpm_line_edit = None
         self.click_count_combo_box = None
@@ -85,6 +86,7 @@ class ArcadeTimingPage(BaseOutputPage):
             create_file_selection_row(
                 button_text=i18n.t(f"{I18N_Prefix}.ui_reference_file_button"),
                 help_text=i18n.t(f"{I18N_Prefix}.ui_reference_file_help"),
+                on_button_clicked_handler=self._on_reference_file_selected,
             )
         )
         self.create_row(reference_button, reference_help, self.reference_path_display)
@@ -109,14 +111,30 @@ class ArcadeTimingPage(BaseOutputPage):
         path = text.strip()
         if not path:
             self._reference_media_type = MediaType.UNKNOWN
+            self._reference_probe_detail = ""
             self._on_file_changed()
             return
         result = FFprobeInspect.inspect_media(path)
         if result.is_ok:
             self._reference_media_type = result.value.media_type
+            self._reference_probe_detail = ""
         else:
             self._reference_media_type = MediaType.UNKNOWN
+            self._reference_probe_detail = print_op_result(result)
         self._on_file_changed()
+
+    def _on_reference_file_selected(self, _path: str) -> None:
+        """文件对话框选完基准文件后，探测失败给一次可读提示。"""
+
+        if self._reference_media_type != MediaType.UNKNOWN:
+            return
+        self.append_output_log(self._reference_probe_detail)
+        show_notify_dialog(
+            i18n.t(f"{I18N_Prefix}.dialog_title"),
+            i18n.t(
+                "app.widgets.media_input_probe_widget.warning_ffprobe_inspect_failed"
+            ),
+        )
 
     def _on_file_changed(self) -> None:
         """当基准文件或目标文件变更时，清除旧的分析/编辑结果"""

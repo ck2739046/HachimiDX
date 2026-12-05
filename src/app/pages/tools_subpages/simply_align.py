@@ -144,6 +144,7 @@ class SimplyAlignPage(BaseOutputPage):
         self.reference_path_display = None
         self.target_media_input = None
         self._reference_media_type = MediaType.UNKNOWN
+        self._reference_probe_detail = ""
 
         self.run_button = None
         self.offset_label = None
@@ -189,6 +190,7 @@ class SimplyAlignPage(BaseOutputPage):
             create_file_selection_row(
                 button_text=i18n.t(f"{I18N_Prefix}.ui_reference_file_button"),
                 help_text=i18n.t(f"{I18N_Simply_Align_Prefix}.ui_reference_file_help"),
+                on_button_clicked_handler=self._on_reference_file_selected,
             )
         )
         self.create_row(reference_button, reference_help, self.reference_path_display)
@@ -285,18 +287,42 @@ class SimplyAlignPage(BaseOutputPage):
         path = text.strip()
         if not path:
             self._reference_media_type = MediaType.UNKNOWN
+            self._reference_probe_detail = ""
             return
         result = FFprobeInspect.inspect_media(path)
         if result.is_ok:
             self._reference_media_type = result.value.media_type
+            self._reference_probe_detail = ""
         else:
             self._reference_media_type = MediaType.UNKNOWN
+            self._reference_probe_detail = print_op_result(result)
+
+    def _on_reference_file_selected(self, _path: str) -> None:
+        """文件对话框选完基准文件后，探测失败给一次可读提示。"""
+
+        if self._reference_media_type != MediaType.UNKNOWN:
+            return
+        self.append_output_log(self._reference_probe_detail)
+        show_notify_dialog(
+            i18n.t(f"{I18N_Simply_Align_Prefix}.dialog_title"),
+            i18n.t(
+                "app.widgets.media_input_probe_widget.warning_ffprobe_inspect_failed"
+            ),
+        )
 
     def set_files_and_auto_run(self, reference_path: str, target_path: str) -> None:
         """编程方式设置基准文件和目标文件，并自动开始分析"""
-        self.reference_path_display.setText(reference_path)
-        self._on_reference_file_changed(reference_path)
+        self.reference_path_display.setText(reference_path)  # 触发探测
         self.target_media_input.set_path(target_path)
+        # 目标探测失败时 on_target_input_selected 已经提示过，不再继续自动分析
+        if self.target_media_input.selected_file_type == MediaType.UNKNOWN:
+            return
+        res = self._parse_inputs()
+        if not res.is_ok:
+            show_notify_dialog(
+                i18n.t(f"{I18N_Simply_Align_Prefix}.dialog_title"), res.error_msg
+            )
+            return
         self.on_run_clicked()
 
     def _parse_inputs(self) -> OpResult[dict]:
