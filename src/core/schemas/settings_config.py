@@ -21,6 +21,10 @@ class SettingsConfig_Definition:
         group: Literal["model", "ffmpeg", "general", "window"]
         default: any
         constraints: dict | None
+
+    Constraints:
+        - "options": list of allowed values
+        - "options_labels": mapping from option value to display label or I18nLabel
     """
 
     key: str
@@ -116,7 +120,11 @@ class SettingsConfig_Definitions:
         group="general",
         default="en_US",
         constraints={
-            "options": ["zh_CN", "en_US"],
+            "options": ["en_US", "zh_CN"],
+            "options_labels": {
+                "en_US": "English",
+                "zh_CN": "简体中文",
+            },
         },
     )
 

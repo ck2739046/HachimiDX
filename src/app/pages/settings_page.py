@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from src.core.build_worker_cmd import build_cmd_head_python_exe
 from src.core.schemas.op_result import OpResult, print_op_result
+from src.core.schemas.options import labeled_options
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.core.tools import (
     InstallAction,
@@ -26,6 +27,7 @@ from src.services import (
 
 from ..ui_style import UI_Style
 from ..widgets import (
+    SegmentOption,
     create_check_box,
     create_clickable_label,
     create_combo_box,
@@ -33,6 +35,7 @@ from ..widgets import (
     create_help_icon,
     create_label,
     create_outline_button,
+    create_segmented_radio_group,
     create_slider,
     create_stated_button,
     create_status_pill,
@@ -61,12 +64,6 @@ _LABEL_TEXT_OFFSET = 40
 
 # 这些 worker 必须把结果回传给主程序（--result-json）；convert 只靠退出码 + 复检
 _RESULT_WORKER_TYPES = frozenset({"check", "check_ffmpeg_encoder"})
-
-# 语言设置的值是内部代码，界面显示可读名称
-_LANGUAGE_LABELS = {
-    "zh_CN": "简体中文",
-    "en_US": "English",
-}
 
 
 @dataclass(slots=True)
@@ -128,7 +125,7 @@ class SettingsPage(BaseOutputPage):
         # 通用
         self.check_update_checkbox = None
         self.check_update_now_button = None
-        self.language_combo_box = None
+        self.language_segmented = None
         self._update_check_in_progress = False
 
         # 窗口
@@ -291,13 +288,11 @@ class SettingsPage(BaseOutputPage):
         if idx >= 0:
             combo_box.setCurrentIndex(idx)
 
-    def _set_combo_data_value(self, combo_box, value: str | None) -> None:
-        if value is None or not str(value).strip():
-            combo_box.setCurrentIndex(-1)
-            return
-        idx = combo_box.findData(str(value))
-        if idx >= 0:
-            combo_box.setCurrentIndex(idx)
+    def _set_language_value(self, value: str | None) -> None:
+        target = str(value) if value else str(S_Defs.language.default)
+        if not self.language_segmented.setCurrentValue(target, animate=False):
+            # 配置里出现未知语言代码时退回第一项，避免控件保持空状态
+            self.language_segmented.setCurrentIndex(0, animate=False)
 
     def _create_restart_hint(self) -> QLabel:
         hint = create_label(
@@ -430,18 +425,19 @@ class SettingsPage(BaseOutputPage):
             create_divider(i18n.t(f"{I18N_Prefix}.ui_general_section_title"))
         )
 
-        self.language_combo_box = create_combo_box(length=130)
-        for language_code in S_Defs.language.constraints["options"]:
-            self.language_combo_box.addItem(
-                _LANGUAGE_LABELS.get(language_code, language_code),
-                language_code,
-            )
+        language_options = labeled_options(S_Defs.language)
+        self.language_segmented = create_segmented_radio_group(
+            [
+                SegmentOption(label=label, value=str(value))
+                for label, value in language_options
+            ]
+        )
         self._add_row(
             i18n.t(f"{I18N_Prefix}.ui_language_label"),
-            self.language_combo_box,
+            self.language_segmented,
             self._add_restart_hint(S_Defs.language.key),
         )
-        self.language_combo_box.currentIndexChanged.connect(
+        self.language_segmented.currentValueChanged.connect(
             self._on_language_changed
         )
 
@@ -603,9 +599,7 @@ class SettingsPage(BaseOutputPage):
                 self.ffmpeg_hw_encoder_combo_box,
                 str(ffmpeg_value) if ffmpeg_value else None,
             )
-            self._set_combo_data_value(
-                self.language_combo_box, settings[S_Defs.language.key]
-            )
+            self._set_language_value(settings[S_Defs.language.key])
             self.check_update_checkbox.setChecked(
                 bool(settings[S_Defs.check_update.key])
             )
@@ -722,7 +716,7 @@ class SettingsPage(BaseOutputPage):
         self._applying = True
         try:
             if key == S_Defs.language.key:
-                self._set_combo_data_value(self.language_combo_box, str(value))
+                self._set_language_value(str(value))
             elif key == S_Defs.check_update.key:
                 self.check_update_checkbox.setChecked(bool(value))
             elif key == S_Defs.main_app_ui_scale.key:
@@ -734,9 +728,8 @@ class SettingsPage(BaseOutputPage):
         finally:
             self._applying = False
 
-    def _on_language_changed(self, _index: int) -> None:
-        language_value = self.language_combo_box.currentData()
-        if language_value is None:
+    def _on_language_changed(self, language_value: str) -> None:
+        if not language_value:
             return
         self._save_item(S_Defs.language.key, str(language_value))
 
@@ -1624,7 +1617,7 @@ class SettingsPage(BaseOutputPage):
             self.check_ffmpeg_encoder_button,
             self.check_update_checkbox,
             self.check_update_now_button,
-            self.language_combo_box,
+            self.language_segmented,
             self.ui_scale_slider,
             self.remember_window_state_checkbox,
             self.reset_window_state_button,
