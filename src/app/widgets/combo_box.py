@@ -1,4 +1,5 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from typing import Any
 
 from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QColor, QPainter, QPen
@@ -168,4 +169,33 @@ def create_combo_box(
     if show_tooltip and item_tooltips:
         combo.set_item_tooltips(item_tooltips)
 
+    return combo
+
+
+def create_labeled_combo_box(
+    options: Sequence[tuple[str, Any]],
+    *,
+    default_value: Any = None,
+    length=None,
+    show_tooltip=False,
+    item_tooltips=None,
+):
+    """创建 label/value 分离的下拉框，提交时用 currentData() 取原始值。"""
+
+    items = [label for label, _ in options]
+    default_index = 0
+    for index, (_, value) in enumerate(options):
+        if value == default_value:
+            default_index = index
+            break
+
+    combo = create_combo_box(
+        length=length,
+        items=items,
+        default_index=default_index,
+        show_tooltip=show_tooltip,
+        item_tooltips=item_tooltips,
+    )
+    for index, (_, value) in enumerate(options):
+        combo.setItemData(index, value)
     return combo

@@ -13,7 +13,12 @@ from .button import (
 )
 from .check_box import StyledCheckBox, create_check_box
 from .clickable_label import create_clickable_label
-from .combo_box import StyledComboBox, ToolTipComboBox, create_combo_box
+from .combo_box import (
+    StyledComboBox,
+    ToolTipComboBox,
+    create_combo_box,
+    create_labeled_combo_box,
+)
 from .divider import create_divider, create_vertical_divider
 from .file_selection_row import (
     create_directory_selection_row,
@@ -71,6 +76,7 @@ __all__ = [
     "create_floating_notification",
     "create_help_icon",
     "create_label",
+    "create_labeled_combo_box",
     "create_line_edit",
     "create_outline_button",
     "create_path_display",
