@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QComboBox, QSizePolicy
@@ -21,6 +23,7 @@ class StyledComboBox(QComboBox):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._popup = None
+        self._before_popup_handler: Callable[[], bool] | None = None
         set_pointer_cursor(self)
 
         self.setStyleSheet(
@@ -48,6 +51,16 @@ class StyledComboBox(QComboBox):
             set_pointer_cursor(self)
 
     # ---- popup 生命周期管理 ----
+
+    def set_before_popup_handler(self, handler: Callable[[], bool] | None) -> None:
+        """
+        设置下拉弹出前的前置钩子。
+
+        钩子在弹窗创建前同步调用；返回 False 表示取消本次弹出（钩子内部自行提示），
+        返回 True 则照常弹出。未设置钩子时不改变原有行为。
+        """
+        self._before_popup_handler = handler
+
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and not self.isEditable():
             if self._popup is not None:
@@ -60,6 +73,11 @@ class StyledComboBox(QComboBox):
         super().mousePressEvent(event)
 
     def showPopup(self):
+        if self._before_popup_handler is not None and not self._before_popup_handler():
+            return
+        self._open_popup()
+
+    def _open_popup(self):
         open_combo_popup(self, combo=self, on_item_clicked=self._on_popup_item_clicked)
 
     def hidePopup(self):
@@ -102,7 +120,7 @@ class ToolTipComboBox(StyledComboBox):
         """为每个选项设置自定义 tooltip 文本，索引一一对应"""
         self._item_tooltips = list(tooltips)
 
-    def showPopup(self):
+    def _open_popup(self):
         open_combo_popup(
             self,
             combo=self,
