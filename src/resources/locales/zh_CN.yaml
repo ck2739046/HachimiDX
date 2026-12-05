@@ -691,6 +691,8 @@ zh_CN:
     # ---- majdata 页面 ----
 
     majdata_page:
+      dialog_title: "Majdata"
+      warning_read_song_dir_failed: "读取歌曲目录失败：\n%{error}"
       ui_select_song_button: "选择歌曲"
       ui_load_button: "加载"
       ui_unload_video: "卸载视频"

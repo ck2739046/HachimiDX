@@ -13,6 +13,7 @@ from PyQt6.QtCore import QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QWindow
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
+from src.core.tools import show_notify_dialog
 from src.services import MajdataCommandClient
 
 from ..ui_style import UI_Style
@@ -162,6 +163,17 @@ class MajdataPage(QWidget):
         if not song_path.exists() or not song_path.is_dir():
             return
 
+        try:
+            entries = os.listdir(song_path)
+        except OSError as exc:
+            show_notify_dialog(
+                i18n.t("app.majdata_page.dialog_title"),
+                i18n.t(
+                    "app.majdata_page.warning_read_song_dir_failed", error=str(exc)
+                ),
+            )
+            return
+
         # Update selected song path
         self._selected_song_path = song_path
 
@@ -173,7 +185,7 @@ class MajdataPage(QWidget):
         # scan txt and add to maidata_combo
         txt_files = [
             f
-            for f in os.listdir(song_path)
+            for f in entries
             if f.lower().endswith(".txt")
             and f.lower()
             not in (
@@ -194,9 +206,7 @@ class MajdataPage(QWidget):
             self._maidata_combo.setCurrentIndex(0)
 
         # scan mp3/ogg and add to track_combo
-        audio_files = [
-            f for f in os.listdir(song_path) if f.lower().endswith((".mp3", ".ogg"))
-        ]
+        audio_files = [f for f in entries if f.lower().endswith((".mp3", ".ogg"))]
         if audio_files:
             audio_files = sorted(audio_files)
             self._track_combo.addItems(audio_files)
@@ -210,7 +220,7 @@ class MajdataPage(QWidget):
                 self._track_combo.setCurrentIndex(0)
 
         # scan mp4 and add to video_combo
-        video_files = [f for f in os.listdir(song_path) if f.lower().endswith(".mp4")]
+        video_files = [f for f in entries if f.lower().endswith(".mp4")]
         if video_files:
             video_files = sorted(video_files)
             self._video_combo.addItems(video_files)
