@@ -518,7 +518,11 @@ class RunFFmpegPage(BaseOutputPage):
             label.ensurePolished()  # 否则 sizeHint 还是样式表生效前的默认字体宽度
             widths.append(label.sizeHint().width())
 
-        width = max(widths)
+        if not widths:
+            return
+
+        # label 与右侧控件之间额外留 5px
+        width = max(widths) + 5
         for label in self._param_row_labels:
             label.setFixedWidth(width)
 
