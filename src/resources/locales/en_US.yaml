@@ -553,9 +553,13 @@ en_US:
         ui_video_quality_help: |
           Control the output video quality
 
-          Lower value = higher quality and larger file size.
+          Quality range per encoder (integer only):
+          %{ranges}
+
+          Lower value = better quality and larger file size.
 
           Note: the same value means different quality on different encoders.
+        ui_video_quality_range_item: "%{name} %{min}~%{max} (default %{default})"
         ui_video_resolution_label: "Resolution"
         ui_video_unchanged_label: "as-is"
         ui_video_resolution_help: |

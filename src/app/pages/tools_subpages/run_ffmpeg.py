@@ -43,8 +43,8 @@ class RunFFmpegPage(BaseOutputPage):
         self.media_input = None
 
         # video widgets
-        self.video_quality_combo_box = None
-        self._video_quality_encoder = None  # 质量下拉框当前默认值对应的编码器
+        self.video_quality_line_edit = None
+        self._video_quality_encoder = None  # 质量输入框当前默认值/placeholder 对应的编码器
         self.video_resolution_combo_box = None
         self.video_center_crop_check_box = None
         self.video_center_crop_label = None
@@ -126,9 +126,7 @@ class RunFFmpegPage(BaseOutputPage):
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_gop_optimize_label")
         )
         # video help icons
-        video_quality_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_video_quality_help")
-        )
+        video_quality_help = create_help_icon(self._video_quality_help_text())
         video_resolution_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_resolution_help")
         )
@@ -144,7 +142,7 @@ class RunFFmpegPage(BaseOutputPage):
         self._add_column_row(
             video_body,
             video_quality_label,
-            self.video_quality_combo_box,
+            self.video_quality_line_edit,
             video_quality_help,
         )
         self._add_column_row(
@@ -352,8 +350,8 @@ class RunFFmpegPage(BaseOutputPage):
 
         # 更新音频codec/bitrate可选项
         self.update_audio_format_combo_box()
-        # 编码器可能被改过, 加载新文件时重新对齐视频质量默认值
-        self._sync_video_quality_combo()
+        # 编码器可能被改过, 加载新文件时重新对齐视频质量默认值与占位提示
+        self._sync_video_quality_input()
         # 更新完整输出路径显示
         res = self.update_output_full_path_display(use_empty=True)  # reset
         # 因为默认输出文件名输入框是空的，更换文件后要更新一下提示用户
@@ -483,9 +481,9 @@ class RunFFmpegPage(BaseOutputPage):
 
     def init_ffmpeg_widgets(self):
 
-        # video quality combo box
-        # 选项与默认值都跟随当前视频编码器
-        self._sync_video_quality_combo()
+        # video quality line edit
+        # 默认值与占位提示都跟随当前视频编码器
+        self._sync_video_quality_input()
 
         # video resolution combo box
         self.video_resolution_combo_box = create_labeled_combo_box(
@@ -584,40 +582,84 @@ class RunFFmpegPage(BaseOutputPage):
 
         return None  # 不应该发生
 
-    def _sync_video_quality_combo(self) -> None:
-        """按当前视频编码器刷新质量下拉框。
+    @staticmethod
+    def _video_quality_help_text() -> str:
+        """生成质量帮助文案，列出各视频编码器自己的取值范围。"""
 
-        在首次构造控件、以及每次加载新视频文件时调用：
-        - 编码器与上次不同 -> 切到该编码器的默认档位；
-        - 编码器与上次相同 -> 不做修改（保留用户当前选择）。
+        specs = M_Defs.get_video_quality_specs()
+        range_lines = [
+            i18n.t(
+                "app.tools_subpages.run_ffmpeg.ui_video_quality_range_item",
+                name=encoder,
+                min=min_quality,
+                max=max_quality,
+                default=default_quality,
+            )
+            for encoder, default_quality, min_quality, max_quality in specs
+        ]
+
+        return i18n.t(
+            "app.tools_subpages.run_ffmpeg.ui_video_quality_help",
+            ranges="\n".join(range_lines),
+        )
+
+    def _apply_video_quality_spec(
+        self,
+        encoder: str,
+        default_quality: int,
+        min_quality: int,
+        max_quality: int,
+    ) -> None:
+        """把编码器对应的质量规格写入输入框；控件不存在时创建。"""
+
+        placeholder = f"{min_quality}~{max_quality}"
+        if self.video_quality_line_edit is None:
+            self.video_quality_line_edit = create_line_edit(
+                default_text=str(default_quality),
+                placeholder=placeholder,
+                length=60,
+                validator="int",
+            )
+        else:
+            self.video_quality_line_edit.setText(str(default_quality))
+            self.video_quality_line_edit.setPlaceholderText(placeholder)
+
+        self._video_quality_encoder = encoder
+
+    def _sync_video_quality_input(self) -> None:
+        """按当前视频编码器刷新质量输入框的默认值与占位提示。
+
+        在首次构造控件、每次加载新视频文件、以及提交前调用：
+        - 编码器与上次不同 -> 切到该编码器的默认值与占位提示；
+        - 编码器与上次相同 -> 不做修改（保留用户当前输入）。
         """
 
         encoder_res = SettingsManage.get(S_Defs.ffmpeg_hw_encoder.key)
-        encoder = str(encoder_res.value).strip() if encoder_res.is_ok else ""
-        options = M_Defs.video_quality.constraints["options"]
-        default_quality = M_Defs.get_default_video_quality_by_encoder(encoder)
-
-        if self.video_quality_combo_box is None:
-            # 首次调用: 创建控件, 选中该编码器的默认档位
-            default_index = (
-                options.index(default_quality) if default_quality in options else 0
+        if not encoder_res.is_ok:
+            self.append_output_log(
+                i18n.t(
+                    "media_model.error_read_ffmpeg_hw_encoder_failed",
+                    error=encoder_res.error_msg,
+                )
             )
-            self.video_quality_combo_box = create_combo_box(
-                length=55, items=options, default_index=default_index
-            )
-            self._video_quality_encoder = encoder
+            # 构造阶段仍需先把控件建出来；已有控件时保留当前输入，
+            # 最终质量值由 schema 在提交时校验
+            if self.video_quality_line_edit is None:
+                encoder = S_Defs.ffmpeg_hw_encoder.default
+                self._apply_video_quality_spec(
+                    encoder, *M_Defs.get_video_quality_spec(encoder)
+                )
             return
 
-        # 设置读取失败或编码器没变: 保持现状
-        if not encoder_res.is_ok or encoder == self._video_quality_encoder:
-            return
-
-        target = str(default_quality)
-        if self.video_quality_combo_box.findText(target) < 0:
-            return  # 兜底: 默认值不在选项内时保持原值
-
-        self.video_quality_combo_box.setCurrentText(target)
-        self._video_quality_encoder = encoder
+        encoder = str(encoder_res.value).strip()
+        default_quality, min_quality, max_quality = M_Defs.get_video_quality_spec(
+            encoder
+        )
+        if encoder != self._video_quality_encoder:
+            # 编码器变了: 质量标尺不同, 重置为该编码器的默认值与占位提示
+            self._apply_video_quality_spec(
+                encoder, default_quality, min_quality, max_quality
+            )
 
     def update_audio_format_combo_box(self) -> None:
         """根据媒体类型，更新音频格式"""
@@ -754,6 +796,15 @@ class RunFFmpegPage(BaseOutputPage):
             if not result.is_ok:
                 return
 
+            # 设置页可能改过编码器，提交前按当前编码器重新对齐默认值与占位提示
+            self._sync_video_quality_input()
+
+            # 视频质量是自由输入，用到视频流时提交原值，空值/越界由 schema 处理；
+            # 输出不含视频流时传 None，由 schema 仅在视频素材上回填默认值
+            video_quality: int | None = None
+            if self._uses_video_stream():
+                video_quality = try_int(self.video_quality_line_edit.text().strip())
+
             raw_data: dict = {
                 # common
                 M_Defs.media_type.key: self.media_input.selected_file_type,
@@ -761,9 +812,7 @@ class RunFFmpegPage(BaseOutputPage):
                 M_Defs.output_path.key: self.output_full_path_display.text().strip()
                 or "",
                 # video stream
-                M_Defs.video_quality.key: try_int(
-                    self.video_quality_combo_box.currentText().strip()
-                ),
+                M_Defs.video_quality.key: video_quality,
                 M_Defs.video_side_resolution.key: (
                     self.video_resolution_combo_box.currentData()
                 ),

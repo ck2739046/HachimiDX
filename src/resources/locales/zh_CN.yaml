@@ -549,9 +549,13 @@ zh_CN:
         ui_video_quality_help: |
           控制输出视频的质量
 
-          数值越低，质量越高，文件越大。
+          各编码器的取值范围（仅整数）：
+          %{ranges}
+
+          数值越小画质越好、文件越大。
 
           注意：同一数值在不同编码器上代表的质量不同。
+        ui_video_quality_range_item: "%{name} %{min}~%{max}（默认 %{default}）"
         ui_video_resolution_label: "视频分辨率"
         ui_video_unchanged_label: "保持原样"
         ui_video_resolution_help: |
