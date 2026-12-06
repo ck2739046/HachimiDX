@@ -6,6 +6,7 @@ from src.core.schemas.media_config import MediaType
 from src.core.schemas.op_result import print_op_result
 from src.core.tools import FFprobeInspect, FFprobeInspectResult
 
+from ..ui_style import UI_Style
 from .file_selection_row import create_file_selection_row
 from .help_icon import create_help_icon
 from .label import create_label
@@ -61,6 +62,7 @@ class MediaInputProbeWidget(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(UI_Style.row_spacing)
 
         # Row 1: File selection
         (

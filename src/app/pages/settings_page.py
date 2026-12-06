@@ -99,7 +99,7 @@ class SettingsPage(BaseOutputPage):
     def setup_content(self):
         self.content_layout = QVBoxLayout(self.content_area)
         self.content_layout.setContentsMargins(10, 10, 10, 10)
-        self.content_layout.setSpacing(6)
+        self.content_layout.setSpacing(UI_Style.row_spacing)
 
         # 模型推理
         self.model_backend_combo_box = None

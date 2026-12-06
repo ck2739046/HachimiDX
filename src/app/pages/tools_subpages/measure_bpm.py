@@ -13,6 +13,7 @@ from src.core.schemas.op_result import print_op_result
 from src.core.tools import show_notify_dialog
 from src.services import AppInfoManage, process_manager_api
 
+from ...ui_style import UI_Style
 from ...widgets import (
     create_check_box,
     create_divider,
@@ -45,6 +46,7 @@ class MeasureBpmPage(BaseOutputPage):
     def setup_content(self) -> None:
         self.content_layout = QVBoxLayout(self.content_area)
         self.content_layout.setContentsMargins(10, 10, 10, 10)
+        self.content_layout.setSpacing(UI_Style.row_spacing)
 
         # 1. measure bpm
         self.enable_bpm_measurer_label = None

@@ -38,6 +38,7 @@ from src.core.tools import (
     validate_windows_filename,
 )
 
+from ...ui_style import UI_Style
 from ...widgets import (
     SplitDropLineEdit,
     ToolTipComboBox,
@@ -127,7 +128,7 @@ class MergeChartsPage(BaseOutputPage):
     def setup_content(self) -> None:
         self.content_layout = QVBoxLayout(self.content_area)
         self.content_layout.setContentsMargins(10, 10, 10, 10)
-        self.content_layout.setSpacing(10)
+        self.content_layout.setSpacing(UI_Style.row_spacing)
 
         self._parsed_files: list[ParsedChartFile] = []
         self._level_rows: dict[int, _LevelRow] = {}
@@ -175,7 +176,7 @@ class MergeChartsPage(BaseOutputPage):
         self._chart_rows_layout = QGridLayout(rows_widget)
         self._chart_rows_layout.setContentsMargins(0, 0, 0, 0)
         self._chart_rows_layout.setHorizontalSpacing(4)
-        self._chart_rows_layout.setVerticalSpacing(5)
+        self._chart_rows_layout.setVerticalSpacing(UI_Style.row_spacing)
         chart_scroll = QScrollArea()
         chart_scroll.setFrameShape(QFrame.Shape.NoFrame)
         chart_scroll.setWidgetResizable(True)

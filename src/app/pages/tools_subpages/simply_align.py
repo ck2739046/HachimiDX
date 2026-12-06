@@ -140,6 +140,7 @@ class SimplyAlignPage(BaseOutputPage):
 
         self.content_layout = QVBoxLayout(self.content_area)
         self.content_layout.setContentsMargins(10, 10, 10, 10)
+        self.content_layout.setSpacing(UI_Style.row_spacing)
 
         self.reference_path_display = None
         self.target_media_input = None

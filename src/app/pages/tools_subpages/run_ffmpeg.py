@@ -37,6 +37,7 @@ class RunFFmpegPage(BaseOutputPage):
 
         self.content_layout = QVBoxLayout(self.content_area)
         self.content_layout.setContentsMargins(10, 10, 10, 10)
+        self.content_layout.setSpacing(UI_Style.row_spacing)
 
         # 需要用到的公共变量
         self.media_input = None
@@ -496,7 +497,7 @@ class RunFFmpegPage(BaseOutputPage):
         body = QWidget()
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(0, 0, 0, 0)
-        body_layout.setSpacing(5)
+        body_layout.setSpacing(UI_Style.row_spacing)
         column_layout.addWidget(body)
         column_layout.addStretch()
 

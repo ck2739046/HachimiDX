@@ -34,6 +34,7 @@ class UI_Style:
     widget_spacing = 10
     element_height = 25
     default_text_size = 13
+    row_spacing = 12
 
     output_log_widget_height = 320
     main_navbar_height = 50

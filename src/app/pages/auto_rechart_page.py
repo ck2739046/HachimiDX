@@ -40,6 +40,7 @@ class AutoRechartPage(BaseOutputPage):
 
         self.content_layout = QVBoxLayout(self.content_area)
         self.content_layout.setContentsMargins(10, 10, 10, 10)
+        self.content_layout.setSpacing(UI_Style.row_spacing)
 
         # overlay
         # 覆盖在对应模块上，提示用户当前模块是否已被禁用
@@ -258,6 +259,7 @@ class AutoRechartPage(BaseOutputPage):
         standardize_panel = QWidget()
         layout = QVBoxLayout(standardize_panel)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(UI_Style.row_spacing)
 
         # divider
         standardize_divider = create_divider(
@@ -360,6 +362,7 @@ class AutoRechartPage(BaseOutputPage):
         detect_panel = QWidget()
         layout = QVBoxLayout(detect_panel)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(UI_Style.row_spacing)
 
         # divider
         detect_divider = create_divider(i18n.t(f"{I18N_Prefix}.ui_detect_divider"))
@@ -417,6 +420,7 @@ class AutoRechartPage(BaseOutputPage):
         analyze_panel = QWidget()
         layout = QVBoxLayout(analyze_panel)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(UI_Style.row_spacing)
 
         # divider
         analyze_divider = create_divider(i18n.t(f"{I18N_Prefix}.ui_analyze_divider"))

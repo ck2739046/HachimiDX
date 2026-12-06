@@ -106,7 +106,7 @@ class AboutDialog(QDialog):
     def _build_info_grid(self, author: str, repo: str, qq_group: str) -> QGridLayout:
         grid = QGridLayout()
         grid.setHorizontalSpacing(16)
-        grid.setVerticalSpacing(8)
+        grid.setVerticalSpacing(UI_Style.row_spacing)
         grid.setColumnStretch(1, 1)
 
         key_color = UI_Style.COLORS["text_secondary"]
