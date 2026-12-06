@@ -121,7 +121,7 @@ en_US:
     error_audio_bitrate_options: "audio_bitrate must be one of %{allowed}, got %{value}"
     error_delete_audio_video_mutex: "'delete_audio' and 'delete_video' cannot both be enabled"
     error_read_ffmpeg_hw_encoder_failed: "Failed to read ffmpeg_hw_encoder: %{error}"
-    error_video_quality_options: "video_quality must be one of %{allowed}, got %{value}"
+    error_video_quality_range: "video_quality must be between %{min} and %{max}, got %{value}"
     error_video_crop_params: "video_crop w/h/x/y must be all set or all unset"
     error_video_perspective_params: "video_perspective params must be all set or all unset"
 

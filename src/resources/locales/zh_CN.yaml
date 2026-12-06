@@ -120,7 +120,7 @@ zh_CN:
     error_audio_bitrate_options: "音频码率必须是 %{allowed} 之一，当前为 %{value}"
     error_delete_audio_video_mutex: "不能同时启用删除音频与删除视频"
     error_read_ffmpeg_hw_encoder_failed: "读取视频编码器设置失败：%{error}"
-    error_video_quality_options: "视频质量必须是 %{allowed} 之一，当前为 %{value}"
+    error_video_quality_range: "视频质量必须是 %{min}~%{max} 之间的整数，当前为 %{value}"
     error_video_crop_params: "居中裁剪的 w/h/x/y 必须同时设置或同时留空"
     error_video_perspective_params: "透视校正参数必须同时设置或同时留空"
 

@@ -21,6 +21,16 @@ class MediaType(str, Enum):
         return self in (MediaType.VIDEO_WITH_AUDIO, MediaType.VIDEO_WITHOUT_AUDIO)
 
 
+# 视频质量的默认值与允许范围，按 ffmpeg_hw_encoder 区分。
+# 各编码器的质量标尺不同（libx264 CRF / NVENC CQ / QSV ICQ），
+# 取值区间与默认值分别标定：(default, min, max)。
+VIDEO_QUALITY_BY_ENCODER: dict[str, tuple[int, int, int]] = {
+    "CPU": (23, 16, 30),
+    "Nvidia": (32, 25, 39),
+    "Intel": (27, 20, 34),
+}
+
+
 @dataclass(slots=True)
 class MediaConfig_Definition:
     """
@@ -177,14 +187,28 @@ class MediaConfig_Definitions:
         key="video_quality",
         type="int",
         group="video",
-        default=None,  # auto
-        constraints={"ge": 20, "le": 36, "options": list(range(20, 36 + 1))},
+        default=None,  # None 表示由当前视频编码器的默认值回填
+        constraints={},  # 允许范围随编码器变化，见 get_video_quality_spec()
     )
 
     @staticmethod
-    def get_default_video_quality_by_encoder(encoder: str) -> int:
-        defaults = {"CPU": 23, "Nvidia": 34, "Intel": 29}
-        return defaults.get(encoder, 23)  # fallback
+    def get_video_quality_spec(encoder: str) -> tuple[int, int, int]:
+        """返回该视频编码器的质量规格 (default, min, max)
+
+        encoder 必须是 VIDEO_QUALITY_BY_ENCODER 中已定义的编码器。
+        """
+
+        return VIDEO_QUALITY_BY_ENCODER[encoder]
+
+    @staticmethod
+    def get_video_quality_specs() -> list[tuple[str, int, int, int]]:
+        """返回所有视频编码器的质量规格 (encoder, default, min, max)"""
+
+        specs = []
+        for encoder, spec in VIDEO_QUALITY_BY_ENCODER.items():
+            default_quality, min_quality, max_quality = spec
+            specs.append((encoder, default_quality, min_quality, max_quality))
+        return specs
 
     video_side_resolution = MediaConfig_Definition(
         key="video_side_resolution",
@@ -194,9 +218,7 @@ class MediaConfig_Definitions:
         constraints={
             "options": [0, 480, 720, 1080, 1440, 2160],
             "options_labels": {
-                0: I18nLabel(
-                    "app.tools_subpages.run_ffmpeg.ui_video_unchanged_label"
-                ),
+                0: I18nLabel("app.tools_subpages.run_ffmpeg.ui_video_unchanged_label"),
                 480: "480×480",
                 720: "720×720",
                 1080: "1080×1080",
@@ -218,9 +240,7 @@ class MediaConfig_Definitions:
         constraints={
             "options": [0, 30, 60],
             "options_labels": {
-                0: I18nLabel(
-                    "app.tools_subpages.run_ffmpeg.ui_video_unchanged_label"
-                ),
+                0: I18nLabel("app.tools_subpages.run_ffmpeg.ui_video_unchanged_label"),
                 30: "30",
                 60: "60",
             },

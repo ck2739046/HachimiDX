@@ -71,11 +71,7 @@ class MediaModel(BaseModel):
 
     # Video fields
 
-    video_quality: int | None = Field(
-        default=M_Defs.video_quality.default,
-        ge=M_Defs.video_quality.constraints["ge"],
-        le=M_Defs.video_quality.constraints["le"],
-    )
+    video_quality: int | None = Field(default=M_Defs.video_quality.default)
 
     video_side_resolution: int | None = Field(
         default=M_Defs.video_side_resolution.default
@@ -309,32 +305,36 @@ class MediaModel(BaseModel):
 
     @model_validator(mode="after")
     def validate_video_quality(self):
-        """根据编码器获取 video_quality 默认值并校验"""
+        """根据编码器获取 video_quality 默认值并校验范围"""
 
         # 非视频类型跳过
         if not self.media_type.has_video:
             return self
 
-        quality_options = M_Defs.video_quality.constraints["options"]
-
-        if self.video_quality is None:
-            # 从设置读取当前编码器，获取默认值
-            encoder_res = SettingsManage.get(S_Defs.ffmpeg_hw_encoder.key)
-            if not encoder_res.is_ok:
-                raise ValueError(
-                    i18n.t(
-                        "media_model.error_read_ffmpeg_hw_encoder_failed",
-                        error=encoder_res.error_msg,
-                    )
-                )
-            encoder = str(encoder_res.value).strip()
-            self.video_quality = M_Defs.get_default_video_quality_by_encoder(encoder)
-
-        if self.video_quality not in quality_options:
+        # 默认值与允许范围都取决于当前视频编码器
+        encoder_res = SettingsManage.get(S_Defs.ffmpeg_hw_encoder.key)
+        if not encoder_res.is_ok:
             raise ValueError(
                 i18n.t(
-                    "media_model.error_video_quality_options",
-                    allowed=quality_options,
+                    "media_model.error_read_ffmpeg_hw_encoder_failed",
+                    error=encoder_res.error_msg,
+                )
+            )
+        encoder = str(encoder_res.value).strip()
+
+        default_quality, min_quality, max_quality = M_Defs.get_video_quality_spec(
+            encoder
+        )
+
+        if self.video_quality is None:
+            self.video_quality = default_quality
+
+        if not min_quality <= self.video_quality <= max_quality:
+            raise ValueError(
+                i18n.t(
+                    "media_model.error_video_quality_range",
+                    min=min_quality,
+                    max=max_quality,
                     value=self.video_quality,
                 )
             )
