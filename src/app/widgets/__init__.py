@@ -25,6 +25,7 @@ from .file_selection_row import (
     create_file_selection_row,
 )
 from .floating_notification import create_floating_notification
+from .guide_callout import GuideCallout
 from .help_icon import create_help_icon
 from .label import create_label
 from .line_edit import StyledLineEdit, create_line_edit
@@ -47,6 +48,7 @@ from .square_widget import SquareWidget
 from .status_pill import StatusPill, create_status_pill
 
 __all__ = [
+    "GuideCallout",
     "MediaInputProbeWidget",
     "OutlineButton",
     "OutputLogWidget",
