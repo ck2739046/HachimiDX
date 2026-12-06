@@ -3,8 +3,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from typing import Any
 
-from .backend_report import ReportLine, render_backend_block, render_cpu_block
-from .color import cyan, green, red, yellow
+from .backend_report import (
+    BackendReport,
+    ReportLine,
+    build_backend_report,
+    render_backend_block,
+    render_cpu_block,
+)
+from .color import cyan, green, yellow
 from .console_input import choose
 from .detect_cpu import get_cpu_name
 from .detect_ncnn import detect_ncnn_availability
@@ -68,22 +74,20 @@ def choose_backend(T) -> OpResult[BackendChoice]:
     # CPU 名称只用于展示，读取失败时 value 为 None
     cpu_name = get_cpu_name().value
 
-    availability = {
-        "trt": _has_available_gpu(trt_result),
-        "onnx_cuda": _has_available_gpu(onnx_cuda_result),
-        "onnx_dml": _has_available_gpu(dml_result),
-        "ncnn": _has_available_gpu(ncnn_result),
-        "onnx_cpu": True,
+    sections = [
+        ("trt", T.choose_backend.trt_backend, trt_result),
+        ("onnx_cuda", T.choose_backend.onnx_cuda_backend, onnx_cuda_result),
+        ("onnx_dml", T.choose_backend.onnx_dml_backend, dml_result),
+        ("ncnn", T.choose_backend.ncnn_backend, ncnn_result),
+    ]
+    reports = {
+        key: build_backend_report(T.choose_backend, name, result)
+        for key, name, result in sections
     }
+    availability = {key: report.is_available for key, report in reports.items()}
+    availability["onnx_cpu"] = True
 
-    _print_summary(
-        T,
-        trt_result,
-        onnx_cuda_result,
-        dml_result,
-        ncnn_result,
-        cpu_name,
-    )
+    _print_summary(T, list(reports.values()), cpu_name)
 
     backend = _ask_backend(T, availability)
     if backend == "onnx_cuda":
@@ -124,31 +128,6 @@ def _safe_detect(
         )
 
 
-def _has_available_gpu(result: OpResult[Any]) -> bool:
-    return result.is_ok and any(item.is_available for item in result.value or ())
-
-
-def _get_backend_error(T, result: OpResult[Any]) -> str | None:
-    if not result.is_ok:
-        return result.error_msg or T.choose_backend.unknown_detection_error
-    return None if result.value else T.choose_backend.no_gpu_detected
-
-
-def _backend_color(
-    result: OpResult[Any],
-    gpus: list[Any] | None,
-) -> Callable[[str], str]:
-    # 「环境不具备」和「检测失败」在 OpResult 里分不出来，统一按失败标红；
-    # 检测成功时才根据显卡可用情况区分绿/黄。
-    if not result.is_ok:
-        return red
-
-    available = [gpu.is_available for gpu in gpus or ()]
-    if available and all(available):
-        return green
-    return yellow
-
-
 def _print_lines(lines: list[ReportLine]) -> None:
     for line in lines:
         print(line.color(line.text) if line.color else line.text)
@@ -156,34 +135,15 @@ def _print_lines(lines: list[ReportLine]) -> None:
 
 def _print_summary(
     T,
-    trt_result: OpResult[Any],
-    onnx_cuda_result: OpResult[Any],
-    dml_result: OpResult[Any],
-    ncnn_result: OpResult[Any],
+    reports: list[BackendReport],
     cpu_name: str | None,
 ) -> None:
     print("\n-----\n")
     print(T.choose_backend.summary_title)
     print()
 
-    sections = [
-        (T.choose_backend.trt_backend, trt_result),
-        (T.choose_backend.onnx_cuda_backend, onnx_cuda_result),
-        (T.choose_backend.onnx_dml_backend, dml_result),
-        (T.choose_backend.ncnn_backend, ncnn_result),
-    ]
-
-    for backend_name, result in sections:
-        gpus = result.value if result.is_ok else None
-        _print_lines(
-            render_backend_block(
-                T.choose_backend,
-                backend_name,
-                _get_backend_error(T, result),
-                gpus,
-                _backend_color(result, gpus),
-            )
-        )
+    for report in reports:
+        _print_lines(render_backend_block(T.choose_backend, report))
         print()
 
     # CPU 后端恒可用；名字读不到只影响展示，用黄色提示
