@@ -17,6 +17,9 @@ from .settings_manage import SettingsManage
 class AllServices:
     _is_pre_initialized = False
     _is_post_initialized = False
+    # 本次进程消费 receipt 时是否应用了模型后端。
+    # 只在内存里保留，供 MainWindow 在第一次显示时取一次。
+    _pending_model_setup_notice = False
 
     @classmethod
     def pre_initialize(cls) -> OpResult[None]:
@@ -24,6 +27,8 @@ class AllServices:
 
         if cls._is_pre_initialized:
             return ok()
+
+        cls._pending_model_setup_notice = False
 
         print("Initializing all services...")  # 此时i18n尚未初始化，只能英语
 
@@ -66,6 +71,13 @@ class AllServices:
         # 失败不阻塞启动：写入失败时 receipt 保留，下次启动重试。
         receipt_result = InstallReceiptManage.consume()
         if receipt_result.is_ok:
+            # Lite 版没有模型推理区和「检查」按钮，直接不设置提醒。
+            if (
+                not AppInfoManage.is_lite()
+                and receipt_result.value.found
+                and "model_backend" in receipt_result.value.applied
+            ):
+                cls._pending_model_setup_notice = True
             if receipt_result.value.applied:
                 applied_text = ", ".join(
                     f"{key}={value}"
@@ -161,6 +173,13 @@ class AllServices:
         return ok()
 
     @classmethod
+    def take_pending_model_setup_notice(cls) -> bool:
+        """取走本次启动的模型设置提醒；取一次后清空。"""
+        pending = cls._pending_model_setup_notice
+        cls._pending_model_setup_notice = False
+        return pending
+
+    @classmethod
     def shutdown_all(cls) -> None:
 
         if not cls._is_post_initialized:
@@ -181,5 +200,6 @@ class AllServices:
             pass
 
         print(i18n.t("all_services.notice_all_shutdown"))
+        cls._pending_model_setup_notice = False
         cls._is_post_initialized = False
         cls._is_pre_initialized = False
