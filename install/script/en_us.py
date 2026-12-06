@@ -67,16 +67,6 @@ receipt = SN(
 )
 
 
-model_backend_reminder = SN(
-    title="IMPORTANT: Complete model inference setup after launch",
-    step1='1. Open HachimiDX and go to the "Settings" page.',
-    step2='2. The installer has set "Model Backend" to "{backend}"; it will be applied automatically on the next launch. If it is not selected, choose it manually.',
-    step3='3. In "Model Inference", click "Check".',
-    step4='4. After the check completes, select an inference device; if "Convert Model" appears, click it and wait for it to finish.',
-    footnote='Settings are saved automatically; no "Save" button is needed. Model inference will not work until these steps are complete.',
-)
-
-
 open_hachimidx = SN(
     pre_text="Launch HachimiDX now?",
     options=["Yes", "No"],

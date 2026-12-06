@@ -4,8 +4,6 @@ ANSI 彩色文本辅助。
 颜色属于展示层，只在打印点包装，不写入 i18n 字符串。
 """
 
-import unicodedata
-
 # 这些不是公共变量
 
 RESET = "\x1b[0m"
@@ -45,14 +43,3 @@ def reverse(s: str) -> str:
 def note_on_hint(hint_colored: str, note: str) -> str:
     """把默认提示追加到提示行末尾（上一行），避免默认提示另起一行"""
     return f"\x1b[1A\r{hint_colored}{note}\x1b[K"
-
-
-def get_separator(text: str) -> str:
-    """获取分隔线：与文本等宽的一行 ==="""
-    width = 0
-    for c in text:
-        if unicodedata.east_asian_width(c) in "WF":
-            width += 2  # 中文占2格
-        else:
-            width += 1  # 其他占1格
-    return "=" * width

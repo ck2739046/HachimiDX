@@ -69,16 +69,6 @@ receipt = SN(
 )
 
 
-model_backend_reminder = SN(
-    title="重要：启动应用后完成模型推理设置",
-    step1="1. 打开 HachimiDX，进入「应用设置」页面。",
-    step2="2. 安装器已把「模型后端」设置为「{backend}」，应用下次启动会自动应用；如果没有自动选中，请手动选择该后端。",
-    step3="3. 在「模型推理」区域点击「检查」。",
-    step4="4. 检查完成后选择推理设备；如果出现「转换模型」，点击并等待完成。",
-    footnote="设置会自动保存，无需点击「保存」。完成以上步骤前，模型推理功能无法使用。",
-)
-
-
 open_hachimidx = SN(
     pre_text="是否立即启动 HachimiDX？",
     options=["是", "否"],
