@@ -33,6 +33,10 @@ from .simply_align import (
 
 I18N_Prefix = "app.tools_subpages.arcade_timing"
 
+# 初始 BPM 的有效范围（与提交前校验共用）
+BPM_MIN = 30
+BPM_MAX = 400
+
 
 class ArcadeTimingPage(BaseOutputPage):
     request_simply_align = pyqtSignal(str, str)
@@ -160,7 +164,11 @@ class ArcadeTimingPage(BaseOutputPage):
         )
 
         bpm_label = create_label(i18n.t(f"{I18N_Prefix}.ui_bpm_label"))
-        self.bpm_line_edit = create_line_edit(length=70, validator="float")
+        self.bpm_line_edit = create_line_edit(
+            length=70,
+            validator="float",
+            placeholder=f"{BPM_MIN}~{BPM_MAX}",
+        )
         bpm_help = create_help_icon(i18n.t(f"{I18N_Prefix}.ui_bpm_help"))
 
         click_count_label = create_label(i18n.t(f"{I18N_Prefix}.ui_click_count_label"))
@@ -261,9 +269,21 @@ class ArcadeTimingPage(BaseOutputPage):
                 (self.bpm_line_edit.text() if self.bpm_line_edit else "").strip()
             )
         except Exception:
-            return err(i18n.t(f"{I18N_Prefix}.warning_invalid_bpm"))
-        if not 30 <= bpm <= 400:
-            return err(i18n.t(f"{I18N_Prefix}.warning_invalid_bpm"))
+            return err(
+                i18n.t(
+                    f"{I18N_Prefix}.warning_invalid_bpm",
+                    min=BPM_MIN,
+                    max=BPM_MAX,
+                )
+            )
+        if not BPM_MIN <= bpm <= BPM_MAX:
+            return err(
+                i18n.t(
+                    f"{I18N_Prefix}.warning_invalid_bpm",
+                    min=BPM_MIN,
+                    max=BPM_MAX,
+                )
+            )
 
         try:
             click_count = int((self.click_count_combo_box.currentText()).strip())
