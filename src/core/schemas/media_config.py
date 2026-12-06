@@ -14,6 +14,12 @@ class MediaType(str, Enum):
     VIDEO_WITHOUT_AUDIO = "video_without_audio"
     UNKNOWN = "unknown"
 
+    @property
+    def has_video(self) -> bool:
+        """该媒体类型是否包含视频流"""
+
+        return self in (MediaType.VIDEO_WITH_AUDIO, MediaType.VIDEO_WITHOUT_AUDIO)
+
 
 @dataclass(slots=True)
 class MediaConfig_Definition:
