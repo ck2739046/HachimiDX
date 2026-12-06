@@ -3,15 +3,18 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 from ..ui_style import UI_Style
 
+# 分隔线行高：横线与标题同高（13px 字体标题的 sizeHint 为 14px）
+_DIVIDER_HEIGHT = 14
 
-def create_divider(text, up_margin=5, down_margin=5):
+
+def create_divider(text, up_margin=0, down_margin=0):
     """
     创建分隔线
 
     Args:
         text: str，分隔栏文本内容
-        up_margin: int，默认5，分隔栏上边距（像素）
-        down_margin: int，默认5，分隔栏下边距（像素）
+        up_margin: int，默认0，分隔栏上边距（像素）
+        down_margin: int，默认0，分隔栏下边距（像素）
 
     Returns:
         QWidget: 包含分隔线的容器widget
@@ -27,7 +30,7 @@ def create_divider(text, up_margin=5, down_margin=5):
     if text:
         line_left = QFrame()
         line_left.setFrameShape(QFrame.Shape.HLine)
-        line_left.setFixedSize(18, 15)  # 固定宽度18像素
+        line_left.setFixedSize(18, _DIVIDER_HEIGHT)  # 固定宽度18像素
         line_left.setStyleSheet(f"color: {colors['grey']};")
         divider_layout.addWidget(line_left)
 
@@ -40,7 +43,7 @@ def create_divider(text, up_margin=5, down_margin=5):
 
         line_right = QFrame()
         line_right.setFrameShape(QFrame.Shape.HLine)
-        line_right.setFixedHeight(15)  # 无固定宽度
+        line_right.setFixedHeight(_DIVIDER_HEIGHT)  # 无固定宽度
         line_right.setStyleSheet(f"color: {colors['grey']};")
         # 设置大小策略，让 QLabel 能够充分利用水平方向上的可用空间
         line_right.setSizePolicy(
