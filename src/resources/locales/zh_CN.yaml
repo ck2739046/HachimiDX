@@ -555,10 +555,8 @@ zh_CN:
         ui_video_resolution_label: "视频分辨率"
         ui_video_unchanged_label: "保持原样"
         ui_video_resolution_help: |
-          设置输出视频的分辨率
-
-          第一项：保持原始分辨率
-          其他选项：保持原始比例, 缩放至目标尺寸
+          选择“保持原样”以外的分辨率时，
+          画面会保持长宽比缩放至目标分辨率。
         ui_video_center_crop_label: "居中裁剪"
         ui_video_center_crop_help: |
           是否把画面居中裁剪为正方形
@@ -568,11 +566,6 @@ zh_CN:
 
           注意: 选择第一项时不生效
         ui_video_fps_label: "视频帧率"
-        ui_video_fps_help: |
-          设置输出视频的帧率
-
-          第一项：保持原始帧率
-          其他选项：重采样至目标帧率
         ui_video_gop_optimize_label: "优化 GOP"
         ui_video_gop_optimize_help: |
           是否启用 GOP 优化
@@ -582,13 +575,10 @@ zh_CN:
 
           建议仅用于 MajdataView 播放的视频。
         ui_delete_audio_label: "删除音频"
-        ui_delete_audio_help: "如果启用，输出视频将不包含音频"
         ui_delete_video_label: "删除视频"
-        ui_delete_video_help: "如果启用，输出视频将不包含视频"
 
         # ---- 音频设置 ----
         ui_audio_format_label: "音频编码"
-        ui_audio_format_help: 选择输出音频的编码格式
         ui_audio_bitrate_label: "音频码率"
         ui_audio_bitrate_help: |
           控制输出音频的质量
@@ -597,13 +587,7 @@ zh_CN:
 
           注意: 此选项使用 CBR（恒定码率）编码
         ui_audio_sample_rate_label: "音频采样率"
-        ui_audio_sample_rate_help: 设置输出音频的采样率
-        ui_audio_volume_label: "音量(%)"
-        ui_audio_volume_help: |
-          调整输出音频的音量
-
-          单位是百分比，支持范围0-200%，
-          100% = 原始音量。
+        ui_audio_volume_label: "音量"
 
         # ---- 通用设置 ----
         ui_adjust_start_label: "起始时间"
@@ -633,9 +617,6 @@ zh_CN:
              -10 → 只保留倒数 10 秒之前的内容（即前 50 秒）。
 
         ui_clear_metadata_label: "清除元数据"
-        ui_clear_metadata_help: |
-          是否清除输出文件的附加信息
-          (例如标题、作者等)
         ui_output_filename_label: "输出文件名: "
         ui_output_filename_help: |
           设置输出文件的文件名

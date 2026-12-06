@@ -559,11 +559,9 @@ en_US:
         ui_video_resolution_label: "Resolution"
         ui_video_unchanged_label: "as-is"
         ui_video_resolution_help: |
-          Sets output resolution
-
-          First option: preserve original resolution.
-          others:   scale to the target resolution,
-                    while preserving aspect ratio.
+          If a resolution other than "as-is" is selected,
+          the video is scaled to the target resolution
+          while preserving aspect ratio.
         ui_video_center_crop_label: "Center Crop"
         ui_video_center_crop_help: |
           Whether to crop the longer side to make a
@@ -576,11 +574,6 @@ en_US:
 
           Note: Has no effect when the first option is selected.
         ui_video_fps_label: "Video FPS"
-        ui_video_fps_help: |
-          Sets output frame rate
-
-          First option: preserve original FPS.
-          others:   resample to the target FPS.
         ui_video_gop_optimize_label: "Optimize GOP"
         ui_video_gop_optimize_help: |
           Toggle GOP optimization
@@ -592,13 +585,10 @@ en_US:
           Recommended only for videos that need to be
           played in MajdataView.
         ui_delete_audio_label: "Delete Audio"
-        ui_delete_audio_help: "If enabled, the output will not contain audio."
         ui_delete_video_label: "Delete Video"
-        ui_delete_video_help: "If enabled, the output will not contain video."
         
         # ---- Audio Settings ----
         ui_audio_format_label: "Audio Codec"
-        ui_audio_format_help: Selects the audio codec
         ui_audio_bitrate_label: "Audio Bitrate"
         ui_audio_bitrate_help: |
           Controls the output audio quality
@@ -607,13 +597,7 @@ en_US:
 
           Note: These values use CBR (Constant Bitrate) encoding.
         ui_audio_sample_rate_label: "Sample Rate"
-        ui_audio_sample_rate_help: Sets output audio sampling rate
-        ui_audio_volume_label: "Volume(%)"
-        ui_audio_volume_help: |
-          Adjusts output audio volume
-
-          Adjust as percentage (0-200%).
-          100% = original volume.
+        ui_audio_volume_label: "Volume"
 
         # ---- Common Settings ----
         ui_adjust_start_label: "Start Time"
@@ -643,9 +627,6 @@ en_US:
                   -10 → Keeps everything except the last 10 seconds (first 50 seconds).
 
         ui_clear_metadata_label: "Clear Metadata"
-        ui_clear_metadata_help: |
-          Whether to clear all metadata in the output file.
-          (e.g., title, author)
         ui_output_filename_label: "Output Filename: "
         ui_output_filename_help: |
           Sets the output file name.

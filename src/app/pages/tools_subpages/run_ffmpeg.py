@@ -137,9 +137,6 @@ class RunFFmpegPage(BaseOutputPage):
         )
         self.video_center_crop_label = video_center_crop_label
         self.video_center_crop_help = video_center_crop_help
-        video_fps_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_video_fps_help")
-        )
         video_gop_optimize_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_gop_optimize_help")
         )
@@ -162,9 +159,7 @@ class RunFFmpegPage(BaseOutputPage):
             self.video_center_crop_check_box,
             video_center_crop_help,
         )
-        self._add_column_row(
-            video_body, video_fps_label, self.video_fps_combo_box, video_fps_help
-        )
+        self._add_column_row(video_body, video_fps_label, self.video_fps_combo_box)
         self._add_column_row(
             video_body,
             video_gop_optimize_label,
@@ -189,24 +184,12 @@ class RunFFmpegPage(BaseOutputPage):
             i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_volume_label")
         )
         # audio help icons
-        audio_format_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_format_help")
-        )
         audio_bitrate_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_bitrate_help")
         )
-        audio_sample_rate_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_sample_rate_help")
-        )
-        audio_volume_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_volume_help")
-        )
         # audio rows
         self._add_column_row(
-            audio_body,
-            audio_format_label,
-            self.audio_format_combo_box,
-            audio_format_help,
+            audio_body, audio_format_label, self.audio_format_combo_box
         )
         self._add_column_row(
             audio_body,
@@ -218,13 +201,9 @@ class RunFFmpegPage(BaseOutputPage):
             audio_body,
             audio_sample_rate_label,
             self.audio_sample_rate_segmented,
-            audio_sample_rate_help,
         )
         self._add_column_row(
-            audio_body,
-            audio_volume_label,
-            self.audio_volume_line_edit,
-            audio_volume_help,
+            audio_body, audio_volume_label, self.audio_volume_line_edit
         )
         self.audio_overlay = OverlayWidget(audio_panel)
         self.audio_overlay.show()
@@ -252,15 +231,6 @@ class RunFFmpegPage(BaseOutputPage):
         trim_end_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_trim_end_help")
         )
-        clear_metadata_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_clear_metadata_help")
-        )
-        delete_audio_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_audio_help")
-        )
-        delete_video_help = create_help_icon(
-            i18n.t("app.tools_subpages.run_ffmpeg.ui_delete_video_help")
-        )
         # common rows
         self._add_column_row(
             common_body,
@@ -272,22 +242,13 @@ class RunFFmpegPage(BaseOutputPage):
             common_body, trim_end_label, self.common_end_line_edit, trim_end_help
         )
         self._add_column_row(
-            common_body,
-            clear_metadata_label,
-            self.common_clear_metadata_check_box,
-            clear_metadata_help,
+            common_body, clear_metadata_label, self.common_clear_metadata_check_box
         )
         self.delete_audio_row = self._add_column_row(
-            common_body,
-            delete_audio_label,
-            self.delete_audio_check_box,
-            delete_audio_help,
+            common_body, delete_audio_label, self.delete_audio_check_box
         )
         self.delete_video_row = self._add_column_row(
-            common_body,
-            delete_video_label,
-            self.delete_video_check_box,
-            delete_video_help,
+            common_body, delete_video_label, self.delete_video_check_box
         )
 
         self._apply_param_label_width()
