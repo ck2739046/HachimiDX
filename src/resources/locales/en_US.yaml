@@ -321,6 +321,13 @@ en_US:
 
   app:
 
+    install_notice:
+      message: |
+        The model inference backend has been installed.
+        Further setup is required before it can be used.
+        Click “Check” to continue.
+      ui_ok: "OK"
+
     about:
       window_title: "About…"
       ui_close_button: "Close"

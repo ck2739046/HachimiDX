@@ -320,6 +320,13 @@ zh_CN:
 
   app:
 
+    install_notice:
+      message: |
+        模型推理后端已安装。
+        但还需要进一步设置，才能正常使用。
+        请点击「检查」按钮。
+      ui_ok: "OK"
+
     about:
       window_title: "关于…"
       ui_close_button: "关闭"

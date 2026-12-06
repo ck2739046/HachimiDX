@@ -25,6 +25,7 @@ from src.core.schemas.settings_config import (
 )
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.services import (
+    AllServices,
     AppInfoManage,
     MajdataSession,
     PathManage,
@@ -38,7 +39,7 @@ from .pages.settings_page import SettingsPage
 from .pages.tasks_page import TasksPage
 from .pages.tools_page import ToolsPage
 from .ui_style import UI_Style
-from .widgets import SegmentedNavBar, SquareWidget, widget_utils
+from .widgets import GuideCallout, SegmentedNavBar, SquareWidget, widget_utils
 
 # Lite 版跳过导入 auto_rechart_page
 if not AppInfoManage.is_lite():
@@ -144,6 +145,8 @@ class RightPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.majdata_page = None  # 保存引用，后续要嵌入程序
+        self.settings_page = None
+        self.settings_index = -1
         self.setup_ui()
 
     def setup_ui(self):
@@ -193,8 +196,9 @@ class RightPanel(QWidget):
         self.stack.addWidget(self.tools_page)
         # 3: Tasks
         self.stack.addWidget(TasksPage())
-        # 4: Settings
-        self.stack.addWidget(SettingsPage())
+        # 4: Settings（保存引用：启动时可能需要自动切到这里）
+        self.settings_page = SettingsPage()
+        self.settings_index = self.stack.addWidget(self.settings_page)
 
         # 连接信号：Measure Bpm → Auto Rechart 一键填入
         if not AppInfoManage.is_lite():
@@ -204,6 +208,10 @@ class RightPanel(QWidget):
 
         # 连接信号
         self.nav_bar.currentChanged.connect(self.stack.setCurrentIndex)
+
+    def show_settings_page(self) -> None:
+        """切到「应用设置」页（索引随 Lite / full 自动变化）。"""
+        self.nav_bar.setCurrentIndex(self.settings_index)
 
     def _on_send_to_auto_rechart(self, bpm_config_path: str) -> None:
         """处理 Measure Bpm 的一键填入请求：填入 Auto Rechart 并跳转。"""
@@ -231,6 +239,11 @@ class MainWindow(QMainWindow):
         self._majdata_session = None
         self._closing: bool = False
 
+        # 安装器 receipt 的一次性模型设置提醒
+        self._pending_model_setup_notice = False
+        self._model_notice_shown = False
+        self._install_callout: GuideCallout | None = None
+
         scale_result = SettingsManage.get(S_Defs.main_app_ui_scale.key)
         self._runtime_ui_scale = (
             int(scale_result.value)
@@ -247,6 +260,7 @@ class MainWindow(QMainWindow):
         self._callback_emitter.callback_signal.connect(self._execute_callback)
 
         self.setup_ui()
+        self._prepare_model_setup_notice()
 
     def setup_ui(self):
         """设置主窗口"""
@@ -319,6 +333,66 @@ class MainWindow(QMainWindow):
 
         # 检查更新 (延迟1s)
         QTimer.singleShot(1000, check_update)
+
+    def _prepare_model_setup_notice(self) -> None:
+        """取走本次 receipt 的模型设置提醒，并在首次显示前切到设置页。"""
+        self._pending_model_setup_notice = (
+            AllServices.take_pending_model_setup_notice()
+        )
+        if not self._pending_model_setup_notice or AppInfoManage.is_lite():
+            self._pending_model_setup_notice = False
+            return
+        self.right_panel.show_settings_page()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if self._pending_model_setup_notice and not self._model_notice_shown:
+            self._model_notice_shown = True
+            # 等设置页完成布局后再取检查按钮坐标
+            QTimer.singleShot(50, self._show_model_setup_notice)
+
+    def _show_model_setup_notice(self) -> None:
+        if not self._pending_model_setup_notice:
+            return
+        self._pending_model_setup_notice = False
+
+        page = self.right_panel.settings_page
+        if page is None:
+            return
+        target = page.check_model_button
+        # 用 stack（导航栏下方的内容区）作为父控件：既能避开左栏原生窗口，
+        # 也不会盖住顶部导航栏。
+        content_area = self.right_panel.stack
+        if target is None or not target.isVisibleTo(content_area):
+            print("--Warning: model setup notice target is not visible.")
+            return
+
+        callout = GuideCallout(content_area)
+        self._install_callout = callout
+        callout.closed.connect(self._on_model_setup_callout_closed)
+        self.right_panel.nav_bar.currentChanged.connect(
+            self._dismiss_model_setup_callout
+        )
+        target.clicked.connect(self._dismiss_model_setup_callout)
+
+        shown = callout.show_for(
+            target,
+            message=i18n.t("app.install_notice.message"),
+            ok_text=i18n.t("app.install_notice.ui_ok"),
+        )
+        if not shown:
+            print("--Warning: failed to show model setup notice.")
+            callout.deleteLater()
+            self._install_callout = None
+        else:
+            callout.raise_()
+
+    def _dismiss_model_setup_callout(self, *_args) -> None:
+        if self._install_callout is not None:
+            self._install_callout.close()
+
+    def _on_model_setup_callout_closed(self) -> None:
+        self._install_callout = None
 
     def _restore_window_state(self) -> None:
         restore_maximized = False
