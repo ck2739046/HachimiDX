@@ -688,23 +688,6 @@ class AutoRechartPage(BaseOutputPage):
         try:
             self.submit_button.setEnabled(False)
 
-            # 标准化开启时必须有有效视频，先给明确提示，避免落到 pydantic 报错
-            if self.enable_standardize_check_box.isChecked():
-                media_type = self.chart_confirm_video_input.selected_file_type
-                if (
-                    not self.chart_confirm_video_input.get_path()
-                    or media_type
-                    not in (
-                        MediaType.VIDEO_WITH_AUDIO,
-                        MediaType.VIDEO_WITHOUT_AUDIO,
-                    )
-                ):
-                    show_notify_dialog(
-                        i18n.t(f"{I18N_Prefix}.dialog_title"),
-                        i18n.t(f"{I18N_Prefix}.warning_video_required"),
-                    )
-                    return
-
             raw_data = {
                 # common
                 AC_Defs.is_standardize_enabled.key: self.enable_standardize_check_box.isChecked(),

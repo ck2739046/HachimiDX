@@ -729,8 +729,6 @@ class SettingsPage(BaseOutputPage):
             self._applying = False
 
     def _on_language_changed(self, language_value: str) -> None:
-        if not language_value:
-            return
         self._save_item(S_Defs.language.key, str(language_value))
 
     def _on_check_update_toggled(self, checked: bool) -> None:
@@ -763,8 +761,7 @@ class SettingsPage(BaseOutputPage):
         if self._applying:
             return
         value = self.ffmpeg_hw_encoder_combo_box.currentText().strip()
-        if value:
-            self._save_item(S_Defs.ffmpeg_hw_encoder.key, value)
+        self._save_item(S_Defs.ffmpeg_hw_encoder.key, value)
 
     def _refresh_check_ffmpeg_encoder_ui(self, encoder_value: str | None) -> None:
         options = [str(item) for item in S_Defs.ffmpeg_hw_encoder.constraints["options"]]

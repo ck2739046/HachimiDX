@@ -64,7 +64,7 @@ def build_edit_media_raw_data(
     offset_value_sec: float | None,
     output_suffix: str | None = None,
 ) -> OpResult[tuple[dict, Path]]:
-    """构建一键编辑媒体的 raw_data 和输出路径，包含完整参数校验。
+    """构建一键编辑媒体的 raw_data 和输出路径；只做前置参数校验，文件存在性由 MediaModel 兜底。
 
     Args:
         target_path_str: 目标文件路径
@@ -77,15 +77,12 @@ def build_edit_media_raw_data(
         OpResult[(raw_data, output_path)]
     """
 
-    # 校验目标文件
+    # 校验目标路径非空
     target_path_str = target_path_str.strip()
     if not target_path_str:
         return err(i18n.t(f"{I18N_Simply_Align_Prefix}.warning_target_file_required"))
 
     target_path = Path(target_path_str)
-    if not target_path.is_file():
-        return err(i18n.t(f"{I18N_Simply_Align_Prefix}.warning_target_file_missing"))
-
     # 校验媒体类型
     if target_media_type == MediaType.UNKNOWN:
         return err(i18n.t(f"{I18N_Simply_Align_Prefix}.warning_offset_not_ready"))
