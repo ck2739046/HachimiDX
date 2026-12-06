@@ -314,6 +314,7 @@ zh_CN:
     notice_skip: "初始圆检测...skip"
     notice_ok: "初始圆检测...ok            "
     notice_center: "  圆心: %{center}, 半径: %{radius}"
+    notice_fallback_center: "  圆心: %{center}, 半径: %{radius}"
     progress_label: "初始圆检测"
 
   # ---- app ----
@@ -851,7 +852,6 @@ zh_CN:
     # ---- settings 页面 ----
 
     settings_page:
-      dialog_title: "设置"
       ui_about_label: "关于…"
       ui_about_tooltip: "点击以打开\"关于\""
 
@@ -917,7 +917,6 @@ zh_CN:
       ui_reset_confirm_title: "恢复默认设置"
 
       log_window_state_reset: "已重置窗口尺寸/位置为默认"
-      log_window_state_reset_failed: "重置窗口状态失败: %{error}"
 
       log_title_save_failed: "保存失败：%{item}"
       log_title_inference_save_failed: "保存失败：模型推理设置"
@@ -957,25 +956,15 @@ zh_CN:
       log_info_no_devices: "检查完成，但没有获取到可用设备。"
       log_detail_exit_code: "退出码：%{code}"
       log_detail_crashed: "进程异常崩溃"
-      log_detail_cancelled: "已取消"
       log_detail_no_device: "没有可用的推理设备"
       log_detail_no_backend: "未选择推理后端"
       log_detail_error: "%{error}"
       log_detail_worker_result_missing: "未收到 worker 结果文件"
       log_detail_current_task: "当前任务：%{task}"
 
-      warning_model_missing: "模型检查未通过: %{backend}"
       notice_model_missing_instruction: |
         如果尚未执行「转换模型」步骤，可能会触发此错误。
         请点击「转换模型」按钮完成模型转换。
-      warning_convert_failed: "模型转换失败: %{backend}"
-      warning_cuda_driver_outdated: |
-        检测到 CUDA 初始化失败（错误码 35）
-        这通常是因为显卡驱动版本过旧，不支持当前 CUDA 版本
-        请更新你的 NVIDIA 显卡驱动后重试
-      warning_convert_incomplete: "模型转换后复检失败: %{backend}\n%{error}"
-      warning_worker_start_failed: "启动进程失败\n%{error}"
-      warning_cancel_failed: "取消任务失败\n%{error}"
 
       notice_reset_success: "已重置为默认设置，部分设置项可能需要重启程序后才能生效"
       notice_check_start: "开始检查模型运行环境: backend=%{backend}"

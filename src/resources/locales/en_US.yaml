@@ -315,6 +315,7 @@ en_US:
     notice_fallback: "Initial detection...fallback"
     notice_ok: "Initial detection...ok            "
     notice_center: "  Circle center: %{center}, radius: %{radius}"
+    notice_fallback_center: "  Circle center: %{center}, radius: %{radius}"
     progress_label: "initial circle detection"
 
   # ---- app ----
@@ -864,7 +865,6 @@ en_US:
     # ---- settings page ----
 
     settings_page:
-      dialog_title: "Settings"
       ui_about_label: "About…"
       ui_about_tooltip: "Click to open \"About\""
 
@@ -931,7 +931,6 @@ en_US:
       ui_reset_confirm_title: "Restore Defaults"
 
       log_window_state_reset: "Window size/position reset to default."
-      log_window_state_reset_failed: "Failed to reset window state: %{error}"
 
       log_title_save_failed: "Failed to save: %{item}"
       log_title_inference_save_failed: "Failed to save inference settings"
@@ -971,25 +970,15 @@ en_US:
       log_info_no_devices: "The check finished but no usable device was received."
       log_detail_exit_code: "Exit code: %{code}"
       log_detail_crashed: "The process crashed"
-      log_detail_cancelled: "Cancelled"
       log_detail_no_device: "No inference device is available"
       log_detail_no_backend: "No inference backend is selected"
       log_detail_error: "%{error}"
       log_detail_worker_result_missing: "The worker result file was not received"
       log_detail_current_task: "Current task: %{task}"
 
-      warning_model_missing: "Model check failed: %{backend}"
       notice_model_missing_instruction: |
         If you haven't completed the "Convert Model" step, this error may occur.
         Please click the "Convert Model" button to convert the models.
-      warning_convert_failed: "Model conversion failed: %{backend}"
-      warning_cuda_driver_outdated: |
-        CUDA initialization failure detected (error code 35).
-        This is usually caused by an outdated graphics driver that doesn't support the current CUDA version.
-        Please update your NVIDIA graphics driver and try again.
-      warning_convert_incomplete: "Post-conversion validation failed: %{backend}\n%{error}"
-      warning_worker_start_failed: "Failed to start process\n%{error}"
-      warning_cancel_failed: "Failed to cancel task\n%{error}"
 
       notice_reset_success: "Settings reset to defaults, some settings may require restarting the program to take effect"
       notice_check_start: "Start runtime check: backend=%{backend}"
