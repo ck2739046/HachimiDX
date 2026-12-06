@@ -366,19 +366,12 @@ class RunFFmpegPage(BaseOutputPage):
 
         media_type = self.media_input.selected_file_type
 
-        enable_video = media_type in (
-            MediaType.VIDEO_WITH_AUDIO,
-            MediaType.VIDEO_WITHOUT_AUDIO,
-        )
+        enable_video = self._uses_video_stream()
         enable_audio = media_type in (MediaType.VIDEO_WITH_AUDIO, MediaType.AUDIO)
 
         # 删除音频时禁用 audio 参数区
         if enable_video and self.delete_audio_check_box.isChecked():
             enable_audio = False
-
-        # 删除视频时禁用 video 参数区
-        if enable_video and self.delete_video_check_box.isChecked():
-            enable_video = False
 
         if enable_video:
             self.video_overlay.hide()
@@ -710,6 +703,14 @@ class RunFFmpegPage(BaseOutputPage):
             return round(abs(f), 3) if f < 0 else None
         except Exception:
             return None
+
+    def _uses_video_stream(self) -> bool:
+        """输出是否包含视频流（纯音频素材或勾选删除视频时为 False）。"""
+
+        return (
+            self.media_input.selected_file_type.has_video
+            and not self.delete_video_check_box.isChecked()
+        )
 
     def on_submit_clicked(self) -> None:
         """

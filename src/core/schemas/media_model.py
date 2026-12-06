@@ -282,11 +282,7 @@ class MediaModel(BaseModel):
         ext = self.output_path.suffix.lower()
 
         # 实际是否输出视频：删视频时不按视频处理
-        is_video_output = (
-            self.media_type
-            in (MediaType.VIDEO_WITH_AUDIO, MediaType.VIDEO_WITHOUT_AUDIO)
-            and not self.delete_video
-        )
+        is_video_output = self.media_type.has_video and not self.delete_video
 
         if is_video_output:
             if ext != ".mp4":
@@ -316,10 +312,7 @@ class MediaModel(BaseModel):
         """根据编码器获取 video_quality 默认值并校验"""
 
         # 非视频类型跳过
-        if self.media_type not in (
-            MediaType.VIDEO_WITH_AUDIO,
-            MediaType.VIDEO_WITHOUT_AUDIO,
-        ):
+        if not self.media_type.has_video:
             return self
 
         quality_options = M_Defs.video_quality.constraints["options"]

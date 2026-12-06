@@ -126,10 +126,7 @@ def _build_video_args(data: MediaModel) -> OpResult[list[str]]:
 
     args = []
 
-    if not (
-        data.media_type == MediaType.VIDEO_WITH_AUDIO
-        or data.media_type == MediaType.VIDEO_WITHOUT_AUDIO
-    ):
+    if not data.media_type.has_video:
         return ok(args)  # 非视频类型，无需视频参数
 
     # 删除视频：不输出任何视频参数
