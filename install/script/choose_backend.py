@@ -3,8 +3,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from typing import Any
 
-from .backend_report import render_backend_block, render_cpu_block
-from .color import cyan, yellow
+from .backend_report import ReportLine, render_backend_block, render_cpu_block
+from .color import cyan, green, red, yellow
 from .console_input import choose
 from .detect_cpu import get_cpu_name
 from .detect_ncnn import detect_ncnn_availability
@@ -125,15 +125,33 @@ def _safe_detect(
 
 
 def _has_available_gpu(result: OpResult[Any]) -> bool:
-    return result.is_ok and any(
-        item.is_available for item in result.value or ()
-    )
+    return result.is_ok and any(item.is_available for item in result.value or ())
 
 
 def _get_backend_error(T, result: OpResult[Any]) -> str | None:
     if not result.is_ok:
         return result.error_msg or T.choose_backend.unknown_detection_error
     return None if result.value else T.choose_backend.no_gpu_detected
+
+
+def _backend_color(
+    result: OpResult[Any],
+    gpus: list[Any] | None,
+) -> Callable[[str], str]:
+    # 「环境不具备」和「检测失败」在 OpResult 里分不出来，统一按失败标红；
+    # 检测成功时才根据显卡可用情况区分绿/黄。
+    if not result.is_ok:
+        return red
+
+    available = [gpu.is_available for gpu in gpus or ()]
+    if available and all(available):
+        return green
+    return yellow
+
+
+def _print_lines(lines: list[ReportLine]) -> None:
+    for line in lines:
+        print(line.color(line.text) if line.color else line.text)
 
 
 def _print_summary(
@@ -157,17 +175,20 @@ def _print_summary(
 
     for backend_name, result in sections:
         gpus = result.value if result.is_ok else None
-        for line in render_backend_block(
-            T.choose_backend,
-            backend_name,
-            _get_backend_error(T, result),
-            gpus,
-        ):
-            print(yellow(line.text) if line.is_warning else line.text)
+        _print_lines(
+            render_backend_block(
+                T.choose_backend,
+                backend_name,
+                _get_backend_error(T, result),
+                gpus,
+                _backend_color(result, gpus),
+            )
+        )
         print()
 
-    for line in render_cpu_block(T.choose_backend, cpu_name):
-        print(line.text)
+    # CPU 后端恒可用；名字读不到只影响展示，用黄色提示
+    cpu_color = green if cpu_name else yellow
+    _print_lines(render_cpu_block(T.choose_backend, cpu_name, cpu_color))
 
 
 def _ask_backend(
