@@ -736,10 +736,10 @@ en_US:
         - preprocess_result.txt
 
       ui_song_name_label: "Song Name: "
-      ui_video_mode_label: "Video Mode: "
-      ui_video_mode_source_tooltip: "native in-game footage"
-      ui_video_mode_camera_tooltip: "camera directly filming the arcade screen"
-      ui_need_screen_rectification_label: " Screen Rectification: "
+      ui_video_mode_label: "Footage Source: "
+      ui_video_mode_source_label: "Native capture"
+      ui_video_mode_camera_label: "External camera"
+      ui_need_screen_rectification_label: "  Screen Rectification: "
       ui_need_screen_rectification_help: |
         Expected input: camera facing the screen directly, with content centered 
                         and filling the entire frame.

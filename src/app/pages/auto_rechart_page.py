@@ -20,6 +20,7 @@ from ..widgets import (
     MediaInputProbeWidget,
     OverlayWidget,
     RangeVisualizer,
+    SegmentOption,
     create_check_box,
     create_combo_box,
     create_directory_selection_row,
@@ -30,6 +31,7 @@ from ..widgets import (
     create_label,
     create_labeled_combo_box,
     create_line_edit,
+    create_segmented_radio_group,
     create_stated_button,
 )
 from .base_output_page import BaseOutputPage
@@ -57,7 +59,7 @@ class AutoRechartPage(BaseOutputPage):
 
         # standardize panel
         self.song_name_line_edit = None
-        self.video_mode_combo_box = None
+        self.video_mode_segmented = None
         self.need_screen_rectification_check_box = None
         self.start_sec_line_edit = None
         self.end_sec_line_edit = None
@@ -280,8 +282,16 @@ class AutoRechartPage(BaseOutputPage):
 
         # Row 2
         video_mode_label = create_label(i18n.t(f"{I18N_Prefix}.ui_video_mode_label"))
-        self.video_mode_combo_box = self._create_combobox_with_options(
-            AC_Defs.video_mode, length=135
+        self.video_mode_segmented = self._create_segmented_with_options(
+            AC_Defs.video_mode,
+            labels={
+                "source video": i18n.t(
+                    f"{I18N_Prefix}.ui_video_mode_source_label"
+                ),
+                "camera footage": i18n.t(
+                    f"{I18N_Prefix}.ui_video_mode_camera_label"
+                ),
+            },
         )
 
         need_screen_rectification_label = create_label(
@@ -296,7 +306,7 @@ class AutoRechartPage(BaseOutputPage):
 
         row = self.create_row(
             video_mode_label,
-            self.video_mode_combo_box,
+            self.video_mode_segmented,
             need_screen_rectification_label,
             self.need_screen_rectification_check_box,
             need_screen_rectification_help,
@@ -703,7 +713,9 @@ class AutoRechartPage(BaseOutputPage):
                         or None,
                         AC_Defs.song_name.key: self.song_name_line_edit.text().strip()
                         or None,
-                        AC_Defs.video_mode.key: self.video_mode_combo_box.currentText().strip(),
+                        AC_Defs.video_mode.key: (
+                            self.video_mode_segmented.currentValue().strip()
+                        ),
                         AC_Defs.media_type.key: self.chart_confirm_video_input.selected_file_type,
                         AC_Defs.duration.key: try_float(
                             self.chart_confirm_video_input.selected_file_duration
@@ -876,6 +888,37 @@ class AutoRechartPage(BaseOutputPage):
             self.duration_denominator_combo_box,
             preset[AC_Defs.duration_denominator.key],
         )
+
+    def _create_segmented_with_options(
+        self,
+        param,
+        labels: dict[str, str] | None = None,
+    ):
+        values = [str(item) for item in param.constraints["options"]]
+        labels = labels or {}
+        tooltip_keys = param.constraints.get("options_tooltips") or []
+        tooltip_texts = [
+            i18n.t(f"{I18N_Prefix}.{key}") if key else None
+            for key in tooltip_keys
+        ]
+        widget = create_segmented_radio_group(
+            [
+                SegmentOption(
+                    label=labels.get(value, value),
+                    value=value,
+                    tooltip=(
+                        tooltip_texts[index]
+                        if index < len(tooltip_texts)
+                        else None
+                    ),
+                )
+                for index, value in enumerate(values)
+            ]
+        )
+        default = str(param.default)
+        if default in values:
+            widget.setCurrentIndex(values.index(default), animate=False)
+        return widget
 
     def _create_combobox_with_options(self, param, length=None):
         tooltips = param.constraints.get("options_tooltips")

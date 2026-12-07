@@ -725,10 +725,10 @@ zh_CN:
         - preprocess_result.txt
 
       ui_song_name_label: "歌曲名称: "
-      ui_video_mode_label: "视频形式: "
-      ui_video_mode_source_tooltip: "游戏原生画面"
-      ui_video_mode_camera_tooltip: "相机直接拍摄街机屏幕"
-      ui_need_screen_rectification_label: " 画面矫正: "
+      ui_video_mode_label: "素材来源: "
+      ui_video_mode_source_label: "游戏内录"
+      ui_video_mode_camera_label: "相机外录"
+      ui_need_screen_rectification_label: "  画面矫正: "
       ui_need_screen_rectification_help: |
         标准输入画面应满足：镜头正对屏幕、内容居中且铺满全屏。
 

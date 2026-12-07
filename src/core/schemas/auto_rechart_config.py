@@ -78,10 +78,6 @@ class AutoRechartConfig_Definitions:
         default="source video",  # 默认模式
         constraints={
             "options": ["source video", "camera footage"],
-            "options_tooltips": [
-                "ui_video_mode_source_tooltip",
-                "ui_video_mode_camera_tooltip",
-            ],
         },
     )
 
