@@ -198,6 +198,7 @@ class SimplyAlignPage(BaseOutputPage):
                 f"{I18N_Simply_Align_Prefix}.ui_target_file_help"
             ),
             select_file_button_text=i18n.t(f"{I18N_Prefix}.ui_target_file_button"),
+            show_file_info=False,
         )
         self.content_layout.addWidget(self.target_media_input)
 

@@ -29,6 +29,7 @@ class MediaInputProbeWidget(QWidget):
         select_file_button_text: str | None = None,
         select_file_button_length: int | None = None,
         select_file_filter: str | None = None,
+        show_file_info: bool = True,
     ):
 
         super().__init__(parent)
@@ -50,6 +51,7 @@ class MediaInputProbeWidget(QWidget):
             select_file_button_text,
             select_file_button_length,
             select_file_filter,
+            show_file_info=show_file_info,
         )
 
     def _init_ui(
@@ -58,6 +60,7 @@ class MediaInputProbeWidget(QWidget):
         select_file_button_text: str,
         select_file_button_length: int,
         select_file_filter: str | None = None,
+        show_file_info: bool = True,
     ):
 
         layout = QVBoxLayout(self)
@@ -92,41 +95,41 @@ class MediaInputProbeWidget(QWidget):
         layout.addLayout(row1_layout)
 
         # Row 2: Probe result
-        # 未选择文件时没有可展示的信息，整行默认隐藏，检测成功后再显示
-        probe_result_display_prefix = create_label(
-            text=i18n.t(f"{I18N_Prefix}.ui_ffprobe_inspect_prefix")
-        )
+        # 未选择文件时没有可展示的信息，整行默认隐藏，检测成功后再显示；
+        # show_file_info=False 时不创建该行，探测结果只留给页面用
+        if show_file_info:
+            probe_result_display_prefix = create_label(
+                text=i18n.t(f"{I18N_Prefix}.ui_ffprobe_inspect_prefix")
+            )
 
-        probe_result_display_help = create_help_icon(
-            i18n.t(f"{I18N_Prefix}.ui_ffprobe_inspect_help")
-        )
+            probe_result_display_help = create_help_icon(
+                i18n.t(f"{I18N_Prefix}.ui_ffprobe_inspect_help")
+            )
 
-        self.probe_result_display_label = create_label(expand=True)
+            self.probe_result_display_label = create_label(expand=True)
 
-        row2_layout = QHBoxLayout()
-        row2_layout.setSpacing(_ROW_SPACING)
-        row2_layout.setContentsMargins(0, 0, 0, 0)
-        row2_layout.addWidget(probe_result_display_prefix)
-        row2_layout.addWidget(probe_result_display_help)
-        row2_layout.addWidget(self.probe_result_display_label)
+            row2_layout = QHBoxLayout()
+            row2_layout.setSpacing(_ROW_SPACING)
+            row2_layout.setContentsMargins(0, 0, 0, 0)
+            row2_layout.addWidget(probe_result_display_prefix)
+            row2_layout.addWidget(probe_result_display_help)
+            row2_layout.addWidget(self.probe_result_display_label)
 
-        # 用容器包住信息行，方便整体显示/隐藏
-        self.probe_result_row = QWidget()
-        self.probe_result_row.setLayout(row2_layout)
-        self.probe_result_row.setVisible(False)
-        layout.addWidget(self.probe_result_row)
+            # 用容器包住信息行，方便整体显示/隐藏
+            self.probe_result_row = QWidget()
+            self.probe_result_row.setLayout(row2_layout)
+            self.probe_result_row.setVisible(False)
+            layout.addWidget(self.probe_result_row)
 
     def _on_input_file_selected(self, selected_file_path: str) -> None:
 
         result = FFprobeInspect.inspect_media(selected_file_path)
         if not result.is_ok:
             # reset
-            self.probe_result_display_label.setText(MediaType.UNKNOWN.name)
+            self._update_probe_result_row(None)
             self.selected_file_duration = None
             self.selected_file_type = MediaType.UNKNOWN
             self.selected_video_fps = None
-            # 检测失败不展示信息行
-            self.probe_result_row.setVisible(False)
             # 详细 OpResult 留给页面写日志，弹窗只给可读提示
             self.last_error_detail = print_op_result(result)
             error_msg = i18n.t(f"{I18N_Prefix}.warning_ffprobe_inspect_failed")
@@ -153,9 +156,7 @@ class MediaInputProbeWidget(QWidget):
         except Exception:
             self.selected_video_fps = None
         # 显示检测结果
-        display_text = self._build_probe_result_text(ffprobe_result)
-        self.probe_result_display_label.setText(display_text)
-        self.probe_result_row.setVisible(True)
+        self._update_probe_result_row(self._build_probe_result_text(ffprobe_result))
         self.last_error_detail = ""
         # emit signal
         self.media_loaded.emit("")
@@ -182,13 +183,20 @@ class MediaInputProbeWidget(QWidget):
 
         return f"{video_line}\n{audio_line}"
 
+    def _update_probe_result_row(self, text: str | None) -> None:
+        """刷新「文件信息」行；text 为空时隐藏。该行不存在（show_file_info=False）时跳过。"""
+
+        if self.probe_result_row is None:
+            return
+        self.probe_result_display_label.setText(text or "")
+        self.probe_result_row.setVisible(bool(text))
+
     def get_path(self) -> str:
         return str(self.input_file_path_display_line_edit.text()).strip()
 
     def reset(self) -> None:
         self.input_file_path_display_line_edit.clear()
-        self.probe_result_display_label.clear()
-        self.probe_result_row.setVisible(False)
+        self._update_probe_result_row(None)
         self.selected_file_duration = None
         self.selected_file_type = MediaType.UNKNOWN
         self.selected_video_fps = None

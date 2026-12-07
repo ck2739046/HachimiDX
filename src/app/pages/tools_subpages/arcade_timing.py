@@ -99,6 +99,7 @@ class ArcadeTimingPage(BaseOutputPage):
         self.target_media_input = MediaInputProbeWidget(
             select_file_button_help=i18n.t(f"{I18N_Prefix}.ui_target_file_help"),
             select_file_button_text=i18n.t(f"{I18N_Prefix}.ui_target_file_button"),
+            show_file_info=False,
         )
         self.target_media_input.media_loaded.connect(self.on_target_input_selected)
         self.content_layout.addWidget(self.target_media_input)
