@@ -775,18 +775,20 @@ en_US:
       #   Enabling this option can improve the stability and accuracy of tracking, but it will significantly increase the tracking time.
       #   Recommended to enable only for videos with 30/60 FPS.
 
-      ui_bpm_type_label: "BPM Type: "
+      ui_bpm_type_label: "BPM Type"
       ui_bpm_type_static: "Static"
       ui_bpm_type_dynamic: "Dynamic"
-      ui_input_static_bpm_label: "  Input Static BPM: "
+      ui_input_static_bpm_label: "BPM Value"
+      ui_bpm_config_label: "BPM Config"
+      ui_bpm_config_select_button: "Select"
       ui_static_bpm_help: |
         Only static BPM is supported (no tempo changes).
         Supports integers or up to 3 decimal places.
-      ui_is_big_touch_label: " Larger Touch: "
+      ui_is_big_touch_label: "Larger Touch"
       ui_is_big_touch_help: |
         In Basic/Advanced level,
         touch/touch-hold notes are usually larger in size.
-      ui_chart_lv_label: "Chart Level: "
+      ui_chart_lv_label: "Chart Level"
       ui_chart_lv_2_tooltip: "Basic"
       ui_chart_lv_3_tooltip: "Advanced"
       ui_chart_lv_4_tooltip: "Expert"
@@ -798,7 +800,7 @@ en_US:
       ui_base_denominator_64_tooltip: |
         Full support for 12th & 24th
         Limited 48th support: only 1/48
-      ui_base_denominator_label: "Base Denominator: "
+      ui_base_denominator_label: "Base Denominator"
       ui_base_denominator_help: |
         Time resolution used to parse note intervals.
         For example, 32 means one unit is 1/32 of a bar, written as "{32}," in simai syntax.
@@ -810,7 +812,7 @@ en_US:
       ui_duration_denominator_16_tooltip: "Support 12th"
       ui_duration_denominator_32_tooltip: "Support 12th"
       ui_duration_denominator_64_tooltip: "Support 12th"
-      ui_duration_denominator_label: "Duration Denominator: "
+      ui_duration_denominator_label: "Duration Denominator"
       ui_duration_denominator_help: |
         Time resolution used to parse note durations.
         For example, 32 means one unit is 1/32 of a bar, written as "[32:x]," in simai syntax.

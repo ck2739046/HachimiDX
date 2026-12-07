@@ -762,18 +762,20 @@ zh_CN:
       #   启用此选项，可以提高追踪的稳定性和准确性，但是追踪耗时会显著增加。
       #   仅推荐在 30/60 帧的视频中启用。
 
-      ui_bpm_type_label: "BPM 类型: "
+      ui_bpm_type_label: "BPM 类型"
       ui_bpm_type_static: "静态"
       ui_bpm_type_dynamic: "动态"
-      ui_input_static_bpm_label: "  请输入静态 BPM: "
+      ui_input_static_bpm_label: "BPM 数值"
       ui_static_bpm_help: |
         仅支持静态 BPM (全程不变速)
         支持整数或最多三位小数
-      ui_is_big_touch_label: " 大尺寸 touch: "
+      ui_bpm_config_label: "BPM 配置"
+      ui_bpm_config_select_button: "选择"
+      ui_is_big_touch_label: "大尺寸 touch"
       ui_is_big_touch_help: |
         在 Basic/Advanced 难度中，
         touch/touch-hold 音符的尺寸通常会更大。
-      ui_chart_lv_label: "谱面难度: "
+      ui_chart_lv_label: "谱面难度"
       ui_chart_lv_2_tooltip: "初级 Basic"
       ui_chart_lv_3_tooltip: "高级 Advanced"
       ui_chart_lv_4_tooltip: "专家 Expert"
@@ -785,7 +787,7 @@ zh_CN:
       ui_base_denominator_64_tooltip: |
         完整支持 12 & 24 分音符
         有限支持 48 分 (仅 1/48)
-      ui_base_denominator_label: "音符间隔分辨率: "
+      ui_base_denominator_label: "音符间隔分辨率"
       ui_base_denominator_help: |
         程序解析音符间隔的时间分辨率。
         例如 32 代表单位时间为 1/32 小节，在 simai 语法中写作 "{32},"
@@ -797,7 +799,7 @@ zh_CN:
       ui_duration_denominator_16_tooltip: "支持 12 分"
       ui_duration_denominator_32_tooltip: "支持 12 分"
       ui_duration_denominator_64_tooltip: "支持 12 分"
-      ui_duration_denominator_label: "音符时值分辨率: "
+      ui_duration_denominator_label: "音符时值分辨率"
       ui_duration_denominator_help: |
         程序解析音符时值的时间分辨率
         例如 32 代表单位时间为 1/32 小节，在 simai 语法中写作 "[32:x],"
