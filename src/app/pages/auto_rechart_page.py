@@ -552,6 +552,18 @@ class AutoRechartPage(BaseOutputPage):
             i18n.t(f"{I18N_Prefix}.ui_is_big_touch_help")
         )
 
+        row = self.create_row(
+            chart_lv_label,
+            self.chart_lv_combo_box,
+            is_big_touch_label,
+            self.is_big_touch_check_box,
+            is_big_touch_help,
+            add_stretch=True,
+            add_to_layout=False,
+        )
+        layout.addWidget(row)
+
+        # Row 3 (音符间隔分辨率 + 音符时值分辨率)
         bd_label = create_label(i18n.t(f"{I18N_Prefix}.ui_base_denominator_label"))
         self.base_denominator_combo_box = self._create_combobox_with_options(
             AC_Defs.base_denominator, length=58
@@ -568,11 +580,6 @@ class AutoRechartPage(BaseOutputPage):
         )
 
         row = self.create_row(
-            chart_lv_label,
-            self.chart_lv_combo_box,
-            is_big_touch_label,
-            self.is_big_touch_check_box,
-            is_big_touch_help,
             bd_label,
             self.base_denominator_combo_box,
             bd_help,
