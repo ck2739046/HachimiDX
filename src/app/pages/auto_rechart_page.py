@@ -589,7 +589,7 @@ class AutoRechartPage(BaseOutputPage):
         # Submit Button + Task Name Input
         self.content_layout.addSpacing(UI_Style.widget_spacing)
         self.taskname_line_edit = create_line_edit(
-            length=200,
+            length=230,
             clear_button=True,
             placeholder=i18n.t("app.tools_subpages.run_ffmpeg.ui_taskname_placeholder"),
         )

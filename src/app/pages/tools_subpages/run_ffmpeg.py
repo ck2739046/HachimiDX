@@ -266,7 +266,7 @@ class RunFFmpegPage(BaseOutputPage):
 
         # 第七行：submit按钮 + taskname输入框
         self.taskname_line_edit = create_line_edit(
-            length=200,
+            length=230,
             clear_button=True,
             placeholder=i18n.t("app.tools_subpages.run_ffmpeg.ui_taskname_placeholder"),
         )
