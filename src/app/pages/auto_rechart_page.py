@@ -583,6 +583,9 @@ class AutoRechartPage(BaseOutputPage):
 
     def _build_submit_panel(self):
 
+        # stretch 放在提交行上方，把提交行压到内容区最底部
+        self.content_layout.addStretch()
+
         # Submit Button + Task Name Input
         self.content_layout.addSpacing(UI_Style.widget_spacing)
         self.taskname_line_edit = create_line_edit(
@@ -595,9 +598,6 @@ class AutoRechartPage(BaseOutputPage):
         )
         self.create_row(self.submit_button, self.taskname_line_edit, add_stretch=True)
         self.submit_button.clicked.connect(self.on_submit_clicked)
-
-        # 占满剩余空间，保证提交行紧跟表单、不随窗口高度漂移
-        self.content_layout.addStretch()
 
     def _update_panels_visibility(self):
 
