@@ -10,6 +10,7 @@ from src.core.schemas.auto_rechart_config import (
 )
 from src.core.schemas.media_config import MediaType
 from src.core.schemas.op_result import print_op_result
+from src.core.schemas.options import labeled_options
 from src.core.schemas.settings_config import SettingsConfig_Definitions as S_Defs
 from src.core.tools import show_confirm_dialog, show_notify_dialog
 from src.services import AutoRechartPipeline, SettingsManage, process_manager_api
@@ -27,6 +28,7 @@ from ..widgets import (
     create_floating_notification,
     create_help_icon,
     create_label,
+    create_labeled_combo_box,
     create_line_edit,
     create_stated_button,
 )
@@ -489,7 +491,7 @@ class AutoRechartPage(BaseOutputPage):
 
         bd_label = create_label(i18n.t(f"{I18N_Prefix}.ui_base_denominator_label"))
         self.base_denominator_combo_box = self._create_combobox_with_options(
-            AC_Defs.base_denominator, length=58, transfer_fn=self._transfer_denominator
+            AC_Defs.base_denominator, length=58
         )
         bd_help = create_help_icon(i18n.t(f"{I18N_Prefix}.ui_base_denominator_help"))
 
@@ -497,7 +499,6 @@ class AutoRechartPage(BaseOutputPage):
         self.duration_denominator_combo_box = self._create_combobox_with_options(
             AC_Defs.duration_denominator,
             length=58,
-            transfer_fn=self._transfer_denominator,
         )
         dd_help = create_help_icon(
             i18n.t(f"{I18N_Prefix}.ui_duration_denominator_help")
@@ -524,7 +525,7 @@ class AutoRechartPage(BaseOutputPage):
         self.overlay_analyze = OverlayWidget(analyze_panel)
 
         # 连接信号
-        self.chart_lv_combo_box.currentTextChanged.connect(self._on_chart_lv_changed)
+        self.chart_lv_combo_box.currentIndexChanged.connect(self._on_chart_lv_changed)
         self.bpm_type_combo_box.currentIndexChanged.connect(self._on_bpm_type_changed)
 
     def _build_common_panel(self):
@@ -746,18 +747,12 @@ class AutoRechartPage(BaseOutputPage):
                 raw_data.update(
                     {
                         AC_Defs.is_big_touch.key: self.is_big_touch_check_box.isChecked(),
-                        AC_Defs.chart_lv.key: try_int(
-                            self.chart_lv_combo_box.currentText()
+                        AC_Defs.chart_lv.key: self.chart_lv_combo_box.currentData(),
+                        AC_Defs.base_denominator.key: (
+                            self.base_denominator_combo_box.currentData()
                         ),
-                        AC_Defs.base_denominator.key: try_int(
-                            self._transfer_denominator(
-                                self.base_denominator_combo_box.currentText()
-                            )
-                        ),
-                        AC_Defs.duration_denominator.key: try_int(
-                            self._transfer_denominator(
-                                self.duration_denominator_combo_box.currentText()
-                            )
+                        AC_Defs.duration_denominator.key: (
+                            self.duration_denominator_combo_box.currentData()
                         ),
                     }
                 )
@@ -861,10 +856,9 @@ class AutoRechartPage(BaseOutputPage):
         self.bpm_config_help.setVisible(not is_static)
         self.bpm_config_path_display.setVisible(not is_static)
 
-    def _on_chart_lv_changed(self, text: str):
-        try:
-            chart_lv = int(text)
-        except (ValueError, TypeError):
+    def _on_chart_lv_changed(self, *_):
+        chart_lv = self.chart_lv_combo_box.currentData()
+        if not isinstance(chart_lv, int):
             return
         preset = AC_Defs.CHART_LV_PRESETS.get(chart_lv, None)
         if preset is None:
@@ -873,7 +867,7 @@ class AutoRechartPage(BaseOutputPage):
         # is_big_touch
         self.is_big_touch_check_box.setChecked(preset[AC_Defs.is_big_touch.key])
 
-        # denominator combo 显示 "16*" 格式，用 transfer 函数反向翻译后匹配
+        # denominator combo 的显示 label 不参与取值，直接按原始值匹配
         self._set_denominator_combo_value(
             self.base_denominator_combo_box,
             preset[AC_Defs.base_denominator.key],
@@ -883,49 +877,26 @@ class AutoRechartPage(BaseOutputPage):
             preset[AC_Defs.duration_denominator.key],
         )
 
-    def _create_combobox_with_options(self, param, length=None, transfer_fn=None):
-        options = param.constraints["options"]
-        default_val = param.default
-        default_index = options.index(default_val)
-        if transfer_fn:
-            options = transfer_fn(options)
+    def _create_combobox_with_options(self, param, length=None):
         tooltips = param.constraints.get("options_tooltips")
         if tooltips:
             tooltips = [
                 None if key is None else i18n.t(f"{I18N_Prefix}.{key}")
                 for key in tooltips
             ]
-        return create_combo_box(
+        return create_labeled_combo_box(
+            labeled_options(param),
+            default_value=param.default,
             length=length,
-            items=options,
-            default_index=default_index,
             show_tooltip=tooltips is not None,
             item_tooltips=tooltips,
         )
 
-    def _transfer_denominator(self, input):
-        """显示文本与真实数值互转：>=12 的分辨率文本最后添加*号"""
-
-        if "*" in str(input):
-            return input.replace("*", "").strip()
-
-        if isinstance(input, list):
-            output = []
-            for item in input:
-                if int(item) >= 12:
-                    output.append(f"{item}*")
-                else:
-                    output.append(item)
-            return output
-
-        return input
-
     def _set_denominator_combo_value(self, combo_box, value: int):
-        """按真实数值选中 combo 项 (忽略显示用的 "*" 标记)"""
-        for i in range(combo_box.count()):
-            if int(self._transfer_denominator(combo_box.itemText(i))) == value:
-                combo_box.setCurrentIndex(i)
-                return
+        """按原始值选中 combo 项，显示用 label 不参与匹配。"""
+        index = combo_box.findData(value)
+        if index >= 0:
+            combo_box.setCurrentIndex(index)
 
 
 def _find_model_artifact_error(result) -> str | None:

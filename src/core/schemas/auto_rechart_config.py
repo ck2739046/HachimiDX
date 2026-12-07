@@ -25,9 +25,11 @@ class AutoRechartConfig_Definition:
             - "le": int, maximum value (inclusive)
             - "lt": int, maximum value (exclusive)
             - "options": list of allowed values
+            - "options_labels": mapping from option value to display label or I18nLabel
             - "options_tooltips": list of tooltips for each option
         For str:
             - "options": list of allowed strings
+            - "options_labels": mapping from option value to display label or I18nLabel
             - "options_tooltips": list of tooltips for each option
         For path:
             - "must_exist": bool
@@ -204,6 +206,13 @@ class AutoRechartConfig_Definitions:
         default=32,  # 匹配 CHART_LV_PRESETS
         constraints={
             "options": [4, 8, 16, 32, 64],
+            "options_labels": {
+                4: "4",
+                8: "8",
+                16: "16*",
+                32: "32*",
+                64: "64*",
+            },
             "options_tooltips": [
                 None,
                 None,
@@ -221,6 +230,13 @@ class AutoRechartConfig_Definitions:
         default=32,  # 匹配 CHART_LV_PRESETS
         constraints={
             "options": [4, 8, 16, 32, 64],
+            "options_labels": {
+                4: "4",
+                8: "8",
+                16: "16*",
+                32: "32*",
+                64: "64*",
+            },
             "options_tooltips": [
                 None,
                 None,
