@@ -3,7 +3,7 @@ from pathlib import Path
 
 import i18n
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from src.core.schemas.auto_rechart_config import (
     AutoRechartConfig_Definitions as AC_Defs,
@@ -67,15 +67,15 @@ class AutoRechartPage(BaseOutputPage):
 
         # detect panel
         # self.enable_reid_check_box = None
-        self.skip_detect_label = None  # adv 由row控制
-        self.skip_detect_check_box = None  # adv 由row控制
-        self.skip_detect_help = None  # adv 由row控制
-        self.skip_cls_label = None  # adv 由row控制
-        self.skip_cls_check_box = None  # adv 由row控制
-        self.skip_cls_help = None  # adv 由row控制
-        self.skip_export_label = None  # adv 由row控制
-        self.skip_export_tracked_check_box = None  # adv 由row控制
-        self.skip_export_help = None  # adv 由row控制
+        self.skip_detect_label = None
+        self.skip_detect_check_box = None
+        self.skip_detect_help = None
+        self.skip_cls_label = None
+        self.skip_cls_check_box = None
+        self.skip_cls_help = None
+        self.skip_export_label = None
+        self.skip_export_tracked_check_box = None
+        self.skip_export_help = None
 
         # analyze panel
         self.bpm_type_segmented = None
@@ -91,17 +91,16 @@ class AutoRechartPage(BaseOutputPage):
         self.base_denominator_combo_box = None
         self.duration_denominator_combo_box = None
 
-        # common panel
-        self.common_divider = None  # adv
-        self.enable_modules_row = None  # adv 包含以下三个勾选框
-        self.enable_standardize_check_box = None  # adv 由row控制
-        self.enable_detect_check_box = None  # adv 由row控制
-        self.enable_analyze_check_box = None  # adv 由row控制
+        # module toggles
+        # 位于各模块 divider 行最右侧：勾选 = 启用该模块，
+        # 取消勾选 = 禁用该模块（overlay 盖住该模块的设置行）
+        self.enable_standardize_check_box = None
+        self.enable_detect_check_box = None
+        self.enable_analyze_check_box = None
+
+        # submit panel
         self.taskname_line_edit = None
         self.submit_button = None
-
-        # bottom panel
-        self.advanced_mode_check_box = None
 
         # ------------------- UI builders -------------------
 
@@ -109,8 +108,7 @@ class AutoRechartPage(BaseOutputPage):
         self._build_standardize_panel()
         self._build_detect_panel()
         self._build_analyze_panel()
-        self._build_common_panel()
-        self._build_bottom_panel()
+        self._build_submit_panel()
 
         # ------------------- 业务事件绑定 -------------------
 
@@ -123,8 +121,6 @@ class AutoRechartPage(BaseOutputPage):
 
         # 初始化显示状态
         self._update_panels_visibility()
-        # 默认关闭高级模式，隐藏相关设置
-        self.swtich_advanced_mode()
         # Initialize BPM type visibility
         self._on_bpm_type_changed(0)
 
@@ -257,18 +253,60 @@ class AutoRechartPage(BaseOutputPage):
             return
         self.taskname_line_edit.setText(name)
 
+    def _create_module_divider_row(self, divider_key: str, check_box, help_key: str):
+        """
+        创建模块 divider 行：左侧是分隔线 + 模块名，最右侧是「启用此模块:」小字 + checkbox。
+
+        这一行刻意放在模块 panel 之外：panel 会被 OverlayWidget 覆盖，
+        若开关留在 panel 内，模块禁用时开关也会被盖住、无法点击。
+
+        Args:
+            divider_key: 分隔栏文案的 i18n key（不含前缀）
+            check_box: 该模块的启用开关
+            help_key: 小字悬停提示文案的 i18n key（不含前缀）
+
+        Returns:
+            QWidget: 已加入 content_layout 的 divider 行
+        """
+        enable_label = create_label(
+            i18n.t(f"{I18N_Prefix}.ui_enable_module_label"),
+            color=UI_Style.COLORS["text_secondary"],
+            tooltip=i18n.t(f"{I18N_Prefix}.{help_key}"),
+        )
+
+        trailing_widget = QWidget()
+        trailing_layout = QHBoxLayout(trailing_widget)
+        trailing_layout.setContentsMargins(0, 0, 0, 0)
+        trailing_layout.setSpacing(4)
+        trailing_layout.addWidget(enable_label)
+        trailing_layout.addWidget(
+            check_box, alignment=Qt.AlignmentFlag.AlignVCenter
+        )
+
+        divider_row = create_divider(
+            i18n.t(f"{I18N_Prefix}.{divider_key}"), trailing_widget=trailing_widget
+        )
+        self.content_layout.addWidget(divider_row)
+
+        check_box.stateChanged.connect(self._update_panels_visibility)
+        return divider_row
+
     def _build_standardize_panel(self):
+
+        # divider 行放在 overlay 之外，右侧启用开关始终可点
+        self.enable_standardize_check_box = create_check_box(
+            default_checked=AC_Defs.is_standardize_enabled.default
+        )
+        self._create_module_divider_row(
+            "ui_standardize_divider",
+            self.enable_standardize_check_box,
+            "ui_enable_standardize_help",
+        )
 
         standardize_panel = QWidget()
         layout = QVBoxLayout(standardize_panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(UI_Style.row_spacing)
-
-        # divider
-        standardize_divider = create_divider(
-            i18n.t(f"{I18N_Prefix}.ui_standardize_divider")
-        )
-        layout.addWidget(standardize_divider)
 
         # Row 1
         song_name_label = create_label(i18n.t(f"{I18N_Prefix}.ui_song_name_label"))
@@ -370,14 +408,20 @@ class AutoRechartPage(BaseOutputPage):
 
     def _build_detect_panel(self):
 
+        # divider 行放在 overlay 之外，右侧启用开关始终可点
+        self.enable_detect_check_box = create_check_box(
+            default_checked=AC_Defs.is_detect_enabled.default
+        )
+        self._create_module_divider_row(
+            "ui_detect_divider",
+            self.enable_detect_check_box,
+            "ui_enable_detect_help",
+        )
+
         detect_panel = QWidget()
         layout = QVBoxLayout(detect_panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(UI_Style.row_spacing)
-
-        # divider
-        detect_divider = create_divider(i18n.t(f"{I18N_Prefix}.ui_detect_divider"))
-        layout.addWidget(detect_divider)
 
         # Settings
         # enable_reid_label = create_label(i18n.t(f"{I18N_Prefix}.ui_enable_reid_label"))
@@ -428,14 +472,20 @@ class AutoRechartPage(BaseOutputPage):
 
     def _build_analyze_panel(self):
 
+        # divider 行放在 overlay 之外，右侧启用开关始终可点
+        self.enable_analyze_check_box = create_check_box(
+            default_checked=AC_Defs.is_analyze_enabled.default
+        )
+        self._create_module_divider_row(
+            "ui_analyze_divider",
+            self.enable_analyze_check_box,
+            "ui_enable_analyze_help",
+        )
+
         analyze_panel = QWidget()
         layout = QVBoxLayout(analyze_panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(UI_Style.row_spacing)
-
-        # divider
-        analyze_divider = create_divider(i18n.t(f"{I18N_Prefix}.ui_analyze_divider"))
-        layout.addWidget(analyze_divider)
 
         # Row 1 (BPM type segmented + static input / dynamic config file)
         bpm_type_label = create_label(i18n.t(f"{I18N_Prefix}.ui_bpm_type_label"))
@@ -541,58 +591,9 @@ class AutoRechartPage(BaseOutputPage):
         self.chart_lv_combo_box.currentIndexChanged.connect(self._on_chart_lv_changed)
         self.bpm_type_segmented.currentChanged.connect(self._on_bpm_type_changed)
 
-    def _build_common_panel(self):
+    def _build_submit_panel(self):
 
-        # divider
-        self.common_divider = create_divider(i18n.t(f"{I18N_Prefix}.ui_common_divider"))
-        self.content_layout.addWidget(self.common_divider)
-
-        # Row 1: Enable Modules
-        enable_standardize_label = create_label(
-            i18n.t(f"{I18N_Prefix}.ui_enable_standardize_label")
-        )
-        self.enable_standardize_check_box = create_check_box(
-            default_checked=AC_Defs.is_standardize_enabled.default
-        )
-        enable_standardize_help = create_help_icon(
-            i18n.t(f"{I18N_Prefix}.ui_enable_standardize_help")
-        )
-
-        enable_detect_label = create_label(
-            i18n.t(f"{I18N_Prefix}.ui_enable_detect_label")
-        )
-        self.enable_detect_check_box = create_check_box(
-            default_checked=AC_Defs.is_detect_enabled.default
-        )
-        enable_detect_help = create_help_icon(
-            i18n.t(f"{I18N_Prefix}.ui_enable_detect_help")
-        )
-
-        enable_analyze_label = create_label(
-            i18n.t(f"{I18N_Prefix}.ui_enable_analyze_label")
-        )
-        self.enable_analyze_check_box = create_check_box(
-            default_checked=AC_Defs.is_analyze_enabled.default
-        )
-        enable_analyze_help = create_help_icon(
-            i18n.t(f"{I18N_Prefix}.ui_enable_analyze_help")
-        )
-
-        # 此处手动创建是要保存 row 引用，以便后续控制 显示/隐藏
-        self.enable_modules_row = self.create_row(
-            enable_standardize_label,
-            self.enable_standardize_check_box,
-            enable_standardize_help,
-            enable_detect_label,
-            self.enable_detect_check_box,
-            enable_detect_help,
-            enable_analyze_label,
-            self.enable_analyze_check_box,
-            enable_analyze_help,
-            add_stretch=True,
-        )
-
-        # Row 2: Submit Button + Task Name Input
+        # Submit Button + Task Name Input
         self.content_layout.addSpacing(UI_Style.widget_spacing)
         self.taskname_line_edit = create_line_edit(
             length=200,
@@ -603,18 +604,10 @@ class AutoRechartPage(BaseOutputPage):
             i18n.t("app.tools_subpages.run_ffmpeg.ui_submit_button"), isbig=True
         )
         self.create_row(self.submit_button, self.taskname_line_edit, add_stretch=True)
-
-        # 连接信号
-        self.enable_standardize_check_box.stateChanged.connect(
-            self._update_panels_visibility
-        )
-        self.enable_detect_check_box.stateChanged.connect(
-            self._update_panels_visibility
-        )
-        self.enable_analyze_check_box.stateChanged.connect(
-            self._update_panels_visibility
-        )
         self.submit_button.clicked.connect(self.on_submit_clicked)
+
+        # 占满剩余空间，保证提交行紧跟表单、不随窗口高度漂移
+        self.content_layout.addStretch()
 
     def _update_panels_visibility(self):
 
@@ -628,49 +621,6 @@ class AutoRechartPage(BaseOutputPage):
 
         self.select_output_dir_row.setVisible(not std_enabled)
         self.chart_confirm_video_input.setVisible(std_enabled)
-
-    def _build_bottom_panel(self):
-        # 先 add stretch 让本模块始终在最底部
-        self.content_layout.addStretch()
-
-        # 高级模式开关
-        advanced_label = create_label(i18n.t(f"{I18N_Prefix}.ui_advanced_mode_label"))
-        self.advanced_mode_check_box = create_check_box(False)
-
-        row = self.create_row(
-            advanced_label, self.advanced_mode_check_box, add_to_layout=False
-        )
-        self.content_layout.addWidget(row, alignment=Qt.AlignmentFlag.AlignRight)
-
-        self.advanced_mode_check_box.stateChanged.connect(self.swtich_advanced_mode)
-
-    def swtich_advanced_mode(self):
-
-        is_advanced_mode = self.advanced_mode_check_box.isChecked()
-
-        # toggle advanced mode settings visibility
-        # detect
-        self.skip_detect_label.setVisible(is_advanced_mode)
-        self.skip_detect_check_box.setVisible(is_advanced_mode)
-        self.skip_detect_help.setVisible(is_advanced_mode)
-        self.skip_cls_label.setVisible(is_advanced_mode)
-        self.skip_cls_check_box.setVisible(is_advanced_mode)
-        self.skip_cls_help.setVisible(is_advanced_mode)
-        # common
-        self.common_divider.setVisible(is_advanced_mode)
-        self.enable_modules_row.setVisible(is_advanced_mode)
-
-        # reset checkbox
-        if not is_advanced_mode:
-            # detect
-            self.skip_detect_check_box.setChecked(AC_Defs.skip_detect.default)
-            self.skip_cls_check_box.setChecked(AC_Defs.skip_cls.default)
-            # general
-            self.enable_standardize_check_box.setChecked(
-                AC_Defs.is_standardize_enabled.default
-            )
-            self.enable_detect_check_box.setChecked(AC_Defs.is_detect_enabled.default)
-            self.enable_analyze_check_box.setChecked(AC_Defs.is_analyze_enabled.default)
 
     def _get_auto_rechart_log_path(self, raw_data: dict) -> Path:
         if raw_data[AC_Defs.is_standardize_enabled.key]:
@@ -791,23 +741,21 @@ class AutoRechartPage(BaseOutputPage):
                         }
                     )
 
-            # 如果启用音符分析模组，并且处于非高级模式下
             # 高等级谱面 + 低帧率视频 弹警告
             if raw_data[AC_Defs.is_analyze_enabled.key]:  # noqa: SIM102
-                if not self.advanced_mode_check_box.isChecked():
-                    chart_lv = try_int(self.chart_lv_combo_box.currentText())
-                    fps = try_float(self.chart_confirm_video_input.selected_video_fps)
-                    # 先判可用性再判阈值，比四条件长链更好懂，故豁免 SIM102
-                    if chart_lv is not None and fps is not None:  # noqa: SIM102
-                        if chart_lv >= 4 and fps < 58:
-                            title = i18n.t(f"{I18N_Prefix}.ui_low_fps_warning_title")
-                            text = i18n.t(
-                                f"{I18N_Prefix}.ui_low_fps_warning_text",
-                                level=chart_lv,
-                                fps=round(fps, 1),
-                            )
-                            if not show_confirm_dialog(title, text):
-                                return
+                chart_lv = try_int(self.chart_lv_combo_box.currentText())
+                fps = try_float(self.chart_confirm_video_input.selected_video_fps)
+                # 先判可用性再判阈值，比四条件长链更好懂，故豁免 SIM102
+                if chart_lv is not None and fps is not None:  # noqa: SIM102
+                    if chart_lv >= 4 and fps < 58:
+                        title = i18n.t(f"{I18N_Prefix}.ui_low_fps_warning_title")
+                        text = i18n.t(
+                            f"{I18N_Prefix}.ui_low_fps_warning_text",
+                            level=chart_lv,
+                            fps=round(fps, 1),
+                        )
+                        if not show_confirm_dialog(title, text):
+                            return
 
             task_name = self.taskname_line_edit.text().strip()
             result = AutoRechartPipeline.submit_task(raw_data, task_name)

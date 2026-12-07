@@ -724,7 +724,6 @@ en_US:
       ui_standardize_divider: "Standardize Video"
       ui_detect_divider: "Note Detection"
       ui_analyze_divider: "Note Analysis"
-      ui_common_divider: "Common"
 
       ui_select_chart_confirm_video_button: "Select Chart Confirmation"
       ui_selected_output_dir_button: "Select folder"
@@ -825,27 +824,23 @@ en_US:
               Hold duration uses the same denominator as "Base Denominator",
               and follows its 12/24/48 support.
 
-      ui_enable_standardize_label: "Enable Video Standardization: "
+      ui_enable_module_label: "Enable module: "
       ui_enable_standardize_help: |
         Whether to enable the video standardization module.
 
         Enabled: standardize the selected chart confirmation video.
                  (stretch/crop/scale/trim)
         Disabled: skip this step and use the existing video directly.
-      ui_enable_detect_label: "Enable Note Detection: "
       ui_enable_detect_help: |
         Whether to enable the note detection module.
 
         Enabled: run note detection on the standardized video.
         Disabled: skip this step and use existing note detection results directly.
-      ui_enable_analyze_label: "Enable Note Analysis: "
       ui_enable_analyze_help: |
         Whether to enable the note analysis module.
 
         Enabled: analyze note detection results and generate the final chart.
         Disabled: skip this step.
-
-      ui_advanced_mode_label: "Advanced Mode: "
 
       ui_low_fps_warning_title: "Warning: FPS too low"
       ui_low_fps_warning_text: |

@@ -7,7 +7,7 @@ from ..ui_style import UI_Style
 _DIVIDER_HEIGHT = 14
 
 
-def create_divider(text, up_margin=0, down_margin=0):
+def create_divider(text, up_margin=0, down_margin=0, trailing_widget=None):
     """
     创建分隔线
 
@@ -15,6 +15,8 @@ def create_divider(text, up_margin=0, down_margin=0):
         text: str，分隔栏文本内容
         up_margin: int，默认0，分隔栏上边距（像素）
         down_margin: int，默认0，分隔栏下边距（像素）
+        trailing_widget: QWidget，默认None，放在分隔线最右侧的控件
+            （右侧横线扩展填满剩余空间，因此该控件会贴在最右边）
 
     Returns:
         QWidget: 包含分隔线的容器widget
@@ -50,6 +52,9 @@ def create_divider(text, up_margin=0, down_margin=0):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
         )
         divider_layout.addWidget(line_right)
+
+        if trailing_widget is not None:
+            divider_layout.addWidget(trailing_widget)
 
     return divider_container
 

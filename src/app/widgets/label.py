@@ -3,6 +3,7 @@ from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QLabel, QSizePolicy
 
 from ..ui_style import UI_Style
+from .popup_tooltip import install_tooltip
 
 
 def create_label(
@@ -13,6 +14,7 @@ def create_label(
     expand=False,
     selectable=False,
     underline=False,
+    tooltip=None,
 ):
     """
     创建文本标签
@@ -25,6 +27,7 @@ def create_label(
         expand: bool，可选，默认False，是否在水平方向上扩展以利用可用空间
         selectable: bool，可选，默认False，是否允许鼠标划选/键盘选中文本
         underline: bool，可选，默认False，是否加下划线（用于提示文本可点击）
+        tooltip: str，可选，默认None，悬停提示文本（空字符串等同于不显示）
 
     Returns:
         QLabel: 配置好的文本标签
@@ -59,5 +62,8 @@ def create_label(
             | Qt.TextInteractionFlag.TextSelectableByKeyboard
         )
         label.setCursor(QCursor(Qt.CursorShape.IBeamCursor))
+
+    if tooltip:
+        install_tooltip(label, tooltip)
 
     return label

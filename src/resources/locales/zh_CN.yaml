@@ -713,7 +713,6 @@ zh_CN:
       ui_standardize_divider: "视频标准化"
       ui_detect_divider: "音符识别"
       ui_analyze_divider: "音符分析"
-      ui_common_divider: "通用设置"
 
       ui_select_chart_confirm_video_button: "选择谱面确认视频文件"
       ui_selected_output_dir_button: "选择文件夹"
@@ -812,27 +811,23 @@ zh_CN:
             hold 音符的时值的分辨率与“音符间隔分辨率”相同，
             并跟随其 12/24/48 分设置。
 
-      ui_enable_standardize_label: "启用视频标准化模块: "
+      ui_enable_module_label: "启用此模块: "
       ui_enable_standardize_help: |
         是否启用视频标准化模块。
 
         启用: 对选择的谱面确认视频进行标准化处理。
               （拉伸/裁剪/缩放/截取）
         禁用: 跳过此步骤，后续操作直接使用已有的标准化视频。
-      ui_enable_detect_label: "启用音符识别模块: "
       ui_enable_detect_help: |
         是否启用音符识别模块。
 
         启用: 对标准化后的视频进行音符识别。
         禁用: 跳过此步骤，后续操作直接使用已有的音符识别结果。
-      ui_enable_analyze_label: "启用音符分析模块: "
       ui_enable_analyze_help: |
         是否启用音符分析模块。
 
         启用: 对音符识别结果进行分析，生成最终谱面。
         禁用: 跳过此步骤。
-
-      ui_advanced_mode_label: "高级模式: "
 
       ui_low_fps_warning_title: "警告: 帧率过低"
       ui_low_fps_warning_text: |
