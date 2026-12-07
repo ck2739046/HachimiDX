@@ -19,6 +19,7 @@ from ..ui_style import UI_Style
 from ..widgets import (
     MediaInputProbeWidget,
     OverlayWidget,
+    ParamColumns,
     RangeVisualizer,
     SegmentOption,
     create_check_box,
@@ -78,11 +79,14 @@ class AutoRechartPage(BaseOutputPage):
         self.skip_export_help = None
 
         # analyze panel
+        self.analyze_columns = None
         self.bpm_type_segmented = None
         self.input_static_bpm_label = None
         self.static_bpm_line_edit = None
         self.static_bpm_help = None
-        self.static_bpm_spacer = None
+        self.static_bpm_row = None
+        self.dynamic_bpm_button_row = None
+        self.dynamic_bpm_path_row = None
         self.bpm_config_select_button = None
         self.bpm_config_path_display = None
         self.bpm_config_help = None
@@ -279,9 +283,7 @@ class AutoRechartPage(BaseOutputPage):
         trailing_layout.setContentsMargins(0, 0, 0, 0)
         trailing_layout.setSpacing(4)
         trailing_layout.addWidget(enable_label)
-        trailing_layout.addWidget(
-            check_box, alignment=Qt.AlignmentFlag.AlignVCenter
-        )
+        trailing_layout.addWidget(check_box, alignment=Qt.AlignmentFlag.AlignVCenter)
 
         divider_row = create_divider(
             i18n.t(f"{I18N_Prefix}.{divider_key}"), trailing_widget=trailing_widget
@@ -322,12 +324,8 @@ class AutoRechartPage(BaseOutputPage):
         self.video_mode_segmented = self._create_segmented_with_options(
             AC_Defs.video_mode,
             labels={
-                "source video": i18n.t(
-                    f"{I18N_Prefix}.ui_video_mode_source_label"
-                ),
-                "camera footage": i18n.t(
-                    f"{I18N_Prefix}.ui_video_mode_camera_label"
-                ),
+                "source video": i18n.t(f"{I18N_Prefix}.ui_video_mode_source_label"),
+                "camera footage": i18n.t(f"{I18N_Prefix}.ui_video_mode_camera_label"),
             },
         )
 
@@ -482,12 +480,9 @@ class AutoRechartPage(BaseOutputPage):
             "ui_enable_analyze_help",
         )
 
-        analyze_panel = QWidget()
-        layout = QVBoxLayout(analyze_panel)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UI_Style.row_spacing)
+        self.analyze_columns = ParamColumns(cols=3, show_divider=False)
 
-        # Row 1 (BPM type segmented + static input / dynamic config file)
+        # 第一列：BPM 类型 + 静态 BPM（或动态 BPM 的按钮/路径）
         bpm_type_label = create_label(i18n.t(f"{I18N_Prefix}.ui_bpm_type_label"))
         self.bpm_type_segmented = create_segmented_radio_group(
             [
@@ -501,6 +496,9 @@ class AutoRechartPage(BaseOutputPage):
                 ),
             ]
         )
+        self.analyze_columns.add_row(0, bpm_type_label, self.bpm_type_segmented)
+
+        # 静态 BPM：第二行
         self.input_static_bpm_label = create_label(
             i18n.t(f"{I18N_Prefix}.ui_input_static_bpm_label")
         )
@@ -508,67 +506,41 @@ class AutoRechartPage(BaseOutputPage):
         self.static_bpm_help = create_help_icon(
             i18n.t(f"{I18N_Prefix}.ui_static_bpm_help")
         )
-        # 占位符，因为 add_stretch = False
-        self.static_bpm_spacer = create_label(expand=True)
+        self.static_bpm_row = self.analyze_columns.add_row(
+            0,
+            self.input_static_bpm_label,
+            self.static_bpm_line_edit,
+            self.static_bpm_help,
+        )
 
+        # 动态 BPM：第二行「BPM 配置」label + 选择按钮，第三行单独放配置路径
+        bpm_config_label = create_label(i18n.t(f"{I18N_Prefix}.ui_bpm_config_label"))
         (
             self.bpm_config_select_button,
             self.bpm_config_path_display,
             self.bpm_config_help,
         ) = create_file_selection_row(
-            button_text=i18n.t(
-                "app.tools_subpages.measure_bpm.ui_select_config_button"
-            ),
+            button_text=i18n.t(f"{I18N_Prefix}.ui_bpm_config_select_button"),
             help_text=i18n.t("app.tools_subpages.measure_bpm.ui_select_config_help"),
-            button_length=130,
+            button_length=65,
             name_filter="bpm config (*.txt)",
         )
-
-        row = self.create_row(
-            bpm_type_label,
-            self.bpm_type_segmented,
-            self.input_static_bpm_label,
-            self.static_bpm_line_edit,
-            self.static_bpm_help,
-            self.static_bpm_spacer,
-            self.bpm_config_select_button,
-            self.bpm_config_help,
-            self.bpm_config_path_display,
-            add_to_layout=False,
+        self.dynamic_bpm_button_row = self.analyze_columns.add_row(
+            0, bpm_config_label, self.bpm_config_select_button, self.bpm_config_help
         )
-        layout.addWidget(row)
-
-        # Row 2
-        chart_lv_label = create_label(i18n.t(f"{I18N_Prefix}.ui_chart_lv_label"))
-        self.chart_lv_combo_box = self._create_combobox_with_options(
-            AC_Defs.chart_lv, length=46
+        self.dynamic_bpm_path_row = self.analyze_columns.add_row(
+            0, None, self.bpm_config_path_display, add_stretch=False
         )
 
-        is_big_touch_label = create_label(
-            i18n.t(f"{I18N_Prefix}.ui_is_big_touch_label")
-        )
-        self.is_big_touch_check_box = create_check_box(AC_Defs.is_big_touch.default)
-        is_big_touch_help = create_help_icon(
-            i18n.t(f"{I18N_Prefix}.ui_is_big_touch_help")
-        )
-
-        row = self.create_row(
-            chart_lv_label,
-            self.chart_lv_combo_box,
-            is_big_touch_label,
-            self.is_big_touch_check_box,
-            is_big_touch_help,
-            add_stretch=True,
-            add_to_layout=False,
-        )
-        layout.addWidget(row)
-
-        # Row 3 (音符间隔分辨率 + 音符时值分辨率)
+        # 第二列：音符间隔分辨率 + 音符时值分辨率
         bd_label = create_label(i18n.t(f"{I18N_Prefix}.ui_base_denominator_label"))
         self.base_denominator_combo_box = self._create_combobox_with_options(
             AC_Defs.base_denominator, length=58
         )
         bd_help = create_help_icon(i18n.t(f"{I18N_Prefix}.ui_base_denominator_help"))
+        self.analyze_columns.add_row(
+            1, bd_label, self.base_denominator_combo_box, bd_help
+        )
 
         dd_label = create_label(i18n.t(f"{I18N_Prefix}.ui_duration_denominator_label"))
         self.duration_denominator_combo_box = self._create_combobox_with_options(
@@ -578,21 +550,32 @@ class AutoRechartPage(BaseOutputPage):
         dd_help = create_help_icon(
             i18n.t(f"{I18N_Prefix}.ui_duration_denominator_help")
         )
-
-        row = self.create_row(
-            bd_label,
-            self.base_denominator_combo_box,
-            bd_help,
-            dd_label,
-            self.duration_denominator_combo_box,
-            dd_help,
-            add_stretch=True,
-            add_to_layout=False,
+        self.analyze_columns.add_row(
+            1, dd_label, self.duration_denominator_combo_box, dd_help
         )
-        layout.addWidget(row)
 
-        self.content_layout.addWidget(analyze_panel)
-        self.overlay_analyze = OverlayWidget(analyze_panel)
+        # 第三列：谱面难度 + 大尺寸 touch
+        chart_lv_label = create_label(i18n.t(f"{I18N_Prefix}.ui_chart_lv_label"))
+        self.chart_lv_combo_box = self._create_combobox_with_options(
+            AC_Defs.chart_lv, length=46
+        )
+        self.analyze_columns.add_row(2, chart_lv_label, self.chart_lv_combo_box)
+
+        is_big_touch_label = create_label(
+            i18n.t(f"{I18N_Prefix}.ui_is_big_touch_label")
+        )
+        self.is_big_touch_check_box = create_check_box(AC_Defs.is_big_touch.default)
+        is_big_touch_help = create_help_icon(
+            i18n.t(f"{I18N_Prefix}.ui_is_big_touch_help")
+        )
+        self.analyze_columns.add_row(
+            2, is_big_touch_label, self.is_big_touch_check_box, is_big_touch_help
+        )
+
+        self.analyze_columns.apply()
+
+        self.content_layout.addWidget(self.analyze_columns)
+        self.overlay_analyze = OverlayWidget(self.analyze_columns)
 
         # 连接信号
         self.chart_lv_combo_box.currentIndexChanged.connect(self._on_chart_lv_changed)
@@ -816,15 +799,11 @@ class AutoRechartPage(BaseOutputPage):
             self.submit_button.setEnabled(True)
 
     def _on_bpm_type_changed(self, index: int):
-        """Toggle visibility between static BPM input and dynamic config file row."""
+        """静态 BPM 与动态 BPM 两套表单行互斥显示；动态配置路径独占第三行。"""
         is_static = index == 0
-        self.input_static_bpm_label.setVisible(is_static)
-        self.static_bpm_line_edit.setVisible(is_static)
-        self.static_bpm_help.setVisible(is_static)
-        self.static_bpm_spacer.setVisible(is_static)
-        self.bpm_config_select_button.setVisible(not is_static)
-        self.bpm_config_help.setVisible(not is_static)
-        self.bpm_config_path_display.setVisible(not is_static)
+        self.static_bpm_row.setVisible(is_static)
+        self.dynamic_bpm_button_row.setVisible(not is_static)
+        self.dynamic_bpm_path_row.setVisible(not is_static)
 
     def _on_chart_lv_changed(self, *_):
         chart_lv = self.chart_lv_combo_box.currentData()
@@ -856,8 +835,7 @@ class AutoRechartPage(BaseOutputPage):
         labels = labels or {}
         tooltip_keys = param.constraints.get("options_tooltips") or []
         tooltip_texts = [
-            i18n.t(f"{I18N_Prefix}.{key}") if key else None
-            for key in tooltip_keys
+            i18n.t(f"{I18N_Prefix}.{key}") if key else None for key in tooltip_keys
         ]
         widget = create_segmented_radio_group(
             [
@@ -865,9 +843,7 @@ class AutoRechartPage(BaseOutputPage):
                     label=labels.get(value, value),
                     value=value,
                     tooltip=(
-                        tooltip_texts[index]
-                        if index < len(tooltip_texts)
-                        else None
+                        tooltip_texts[index] if index < len(tooltip_texts) else None
                     ),
                 )
                 for index, value in enumerate(values)
