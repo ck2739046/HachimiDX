@@ -252,7 +252,7 @@ class RunFFmpegPage(BaseOutputPage):
         output_filename_label = create_label(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_output_filename_label")
         )
-        self.output_filename_line_edit = create_line_edit(length=280)
+        self.output_filename_line_edit = create_line_edit(length=280, clear_button=True)
         output_filename_help = create_help_icon(
             i18n.t("app.tools_subpages.run_ffmpeg.ui_output_filename_help")
         )
@@ -267,6 +267,7 @@ class RunFFmpegPage(BaseOutputPage):
         # 第七行：submit按钮 + taskname输入框
         self.taskname_line_edit = create_line_edit(
             length=200,
+            clear_button=True,
             placeholder=i18n.t("app.tools_subpages.run_ffmpeg.ui_taskname_placeholder"),
         )
         self.submit_button = create_stated_button(

@@ -201,7 +201,9 @@ class MergeChartsPage(BaseOutputPage):
     def _build_output_section(self) -> None:
         output_dir_button = create_button(_t("ui_output_dir_button"), width=125)
         self.output_dir_display = create_path_display()
-        self.output_filename_edit = create_line_edit(default_text="maidata", length=140)
+        self.output_filename_edit = create_line_edit(
+            default_text="maidata", length=140, clear_button=True
+        )
         output_suffix_label = create_label(".txt   ")
         export_button = create_stated_button(_t("ui_export_button"), isbig=True)
 
@@ -405,7 +407,7 @@ class MergeChartsPage(BaseOutputPage):
             level_label = create_label(level_text)
             level_label.setFixedWidth(_LEVEL_LABEL_WIDTH)
             combo = create_combo_box(show_tooltip=True)
-            designer_edit = create_line_edit(length=_DESIGNER_EDIT_WIDTH)
+            designer_edit = create_line_edit(length=_DESIGNER_EDIT_WIDTH, clear_button=True)
             level_edit = create_line_edit(length=_LEVEL_EDIT_WIDTH)
             level_row = _LevelRow(
                 combo_box=combo,
