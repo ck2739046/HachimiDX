@@ -4,10 +4,10 @@ from typing import Literal
 from .model_inference_config import MODEL_BACKEND_OPTIONS
 
 # 窗口尺寸硬性边界常量（不写入 settings.json，不在设置页配置）
-MAIN_APP_W_MIN = 1220
-MAIN_APP_W_MAX = 5000
+MAIN_APP_W_MIN = 1273
+MAIN_APP_W_MAX = 9999
 MAIN_APP_H_MIN = 930
-MAIN_APP_H_MAX = 4000
+MAIN_APP_H_MAX = 9999
 
 
 @dataclass(slots=True)
