@@ -1,7 +1,7 @@
 import traceback
 
 import i18n
-from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QVBoxLayout
 
 from src.core.schemas.media_config import MediaConfig_Definition, MediaType
 from src.core.schemas.media_config import MediaConfig_Definitions as M_Defs
@@ -15,6 +15,7 @@ from ...ui_style import UI_Style
 from ...widgets import (
     MediaInputProbeWidget,
     OverlayWidget,
+    ParamColumns,
     SegmentOption,
     create_check_box,
     create_combo_box,
@@ -27,7 +28,6 @@ from ...widgets import (
     create_path_display,
     create_segmented_radio_group,
     create_stated_button,
-    create_vertical_divider,
 )
 from ..base_output_page import BaseOutputPage
 
@@ -74,8 +74,8 @@ class RunFFmpegPage(BaseOutputPage):
         self.taskname_line_edit = None
         self.submit_button = None
 
-        # 参数区所有行的左侧 label，宽度统一取其中最宽的一个
-        self._param_row_labels = []
+        # 参数区三列容器（视频 / 音频 / 通用）
+        self.param_columns = None
 
         # 第一/第二行: 输入文件选择与信息显示
         file_select_divider = create_divider(
@@ -95,19 +95,8 @@ class RunFFmpegPage(BaseOutputPage):
         )
         self.content_layout.addWidget(params_divider)
 
-        params_row = QWidget()
-        params_layout = QHBoxLayout(params_row)
-        params_layout.setContentsMargins(0, 0, 0, 0)
-        params_layout.setSpacing(UI_Style.widget_spacing)
-
-        video_col, video_panel, video_body = self._create_param_column()
-        audio_col, audio_panel, audio_body = self._create_param_column()
-        common_col, _common_panel, common_body = self._create_param_column()
-        for index, column in enumerate((video_col, audio_col, common_col)):
-            if index:
-                params_layout.addWidget(create_vertical_divider())
-            params_layout.addWidget(column, 1)
-        self.content_layout.addWidget(params_row)
+        self.param_columns = ParamColumns(cols=3, show_divider=True)
+        self.content_layout.addWidget(self.param_columns)
 
         # video labels
         video_quality_label = create_label(
@@ -139,33 +128,33 @@ class RunFFmpegPage(BaseOutputPage):
             i18n.t("app.tools_subpages.run_ffmpeg.ui_video_gop_optimize_help")
         )
         # video rows
-        self._add_column_row(
-            video_body,
+        self.param_columns.add_row(
+            0,
             video_quality_label,
             self.video_quality_line_edit,
             video_quality_help,
         )
-        self._add_column_row(
-            video_body,
+        self.param_columns.add_row(
+            0,
             video_resolution_label,
             self.video_resolution_combo_box,
             video_resolution_help,
         )
-        self._add_column_row(
-            video_body,
+        self.param_columns.add_row(
+            0,
             video_center_crop_label,
             self.video_center_crop_check_box,
             video_center_crop_help,
         )
-        self._add_column_row(video_body, video_fps_label, self.video_fps_combo_box)
-        self._add_column_row(
-            video_body,
+        self.param_columns.add_row(0, video_fps_label, self.video_fps_combo_box)
+        self.param_columns.add_row(
+            0,
             video_gop_optimize_label,
             self.video_gop_optimize_check_box,
             video_gop_optimize_help,
         )
         self._update_center_crop_visibility()
-        self.video_overlay = OverlayWidget(video_panel)
+        self.video_overlay = OverlayWidget(self.param_columns.body(0))
         self.video_overlay.show()
 
         # audio labels
@@ -186,24 +175,22 @@ class RunFFmpegPage(BaseOutputPage):
             i18n.t("app.tools_subpages.run_ffmpeg.ui_audio_bitrate_help")
         )
         # audio rows
-        self._add_column_row(
-            audio_body, audio_format_label, self.audio_format_combo_box
-        )
-        self._add_column_row(
-            audio_body,
+        self.param_columns.add_row(1, audio_format_label, self.audio_format_combo_box)
+        self.param_columns.add_row(
+            1,
             audio_bitrate_label,
             self.audio_bitrate_combo_box,
             audio_bitrate_help,
         )
-        self._add_column_row(
-            audio_body,
+        self.param_columns.add_row(
+            1,
             audio_sample_rate_label,
             self.audio_sample_rate_segmented,
         )
-        self._add_column_row(
-            audio_body, audio_volume_label, self.audio_volume_line_edit
+        self.param_columns.add_row(
+            1, audio_volume_label, self.audio_volume_line_edit
         )
-        self.audio_overlay = OverlayWidget(audio_panel)
+        self.audio_overlay = OverlayWidget(self.param_columns.body(1))
         self.audio_overlay.show()
 
         # common labels
@@ -230,26 +217,26 @@ class RunFFmpegPage(BaseOutputPage):
             i18n.t("app.tools_subpages.run_ffmpeg.ui_trim_end_help")
         )
         # common rows
-        self._add_column_row(
-            common_body,
+        self.param_columns.add_row(
+            2,
             adjust_start_label,
             self.common_adjust_start_line_edit,
             adjust_start_help,
         )
-        self._add_column_row(
-            common_body, trim_end_label, self.common_end_line_edit, trim_end_help
+        self.param_columns.add_row(
+            2, trim_end_label, self.common_end_line_edit, trim_end_help
         )
-        self._add_column_row(
-            common_body, clear_metadata_label, self.common_clear_metadata_check_box
+        self.param_columns.add_row(
+            2, clear_metadata_label, self.common_clear_metadata_check_box
         )
-        self.delete_audio_row = self._add_column_row(
-            common_body, delete_audio_label, self.delete_audio_check_box
+        self.delete_audio_row = self.param_columns.add_row(
+            2, delete_audio_label, self.delete_audio_check_box
         )
-        self.delete_video_row = self._add_column_row(
-            common_body, delete_video_label, self.delete_video_check_box
+        self.delete_video_row = self.param_columns.add_row(
+            2, delete_video_label, self.delete_video_check_box
         )
 
-        self._apply_param_label_width()
+        self.param_columns.apply()
         # 删除音频/删除视频仅在 video with audio 素材下出现
         self._update_delete_options_visibility()
 
@@ -437,47 +424,6 @@ class RunFFmpegPage(BaseOutputPage):
         self.update_media_panel_state()
         # 删除视频会改变音频格式可选项 (aac -> mp3/ogg)
         self.update_audio_format_combo_box()
-
-    def _create_param_column(self):
-        """创建参数列: 纵向内容区。返回 (列容器, 内容控件, 内容布局)。"""
-
-        column = QWidget()
-        column_layout = QVBoxLayout(column)
-        column_layout.setContentsMargins(0, 0, 0, 0)
-        column_layout.setSpacing(UI_Style.widget_spacing)
-
-        body = QWidget()
-        body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(0, 0, 0, 0)
-        body_layout.setSpacing(UI_Style.row_spacing)
-        column_layout.addWidget(body)
-        column_layout.addStretch()
-
-        return column, body, body_layout
-
-    def _add_column_row(self, body_layout, label, *widgets):
-        """把一行参数加入列内容区，返回该行容器。"""
-
-        self._param_row_labels.append(label)
-        row = self.create_row(label, *widgets, add_stretch=True, add_to_layout=False)
-        body_layout.addWidget(row)
-        return row
-
-    def _apply_param_label_width(self) -> None:
-        """取所有行 label 中最宽的文本宽度，使三列右侧控件左对齐。"""
-
-        widths = []
-        for label in self._param_row_labels:
-            label.ensurePolished()  # 否则 sizeHint 还是样式表生效前的默认字体宽度
-            widths.append(label.sizeHint().width())
-
-        if not widths:
-            return
-
-        # label 与右侧控件之间额外留 5px
-        width = max(widths) + 5
-        for label in self._param_row_labels:
-            label.setFixedWidth(width)
 
     def init_ffmpeg_widgets(self):
 
