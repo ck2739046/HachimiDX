@@ -44,9 +44,10 @@ from PyQt6.QtGui import (
     QPainterPath,
     QPen,
 )
-from PyQt6.QtWidgets import QSizePolicy, QToolTip, QWidget
+from PyQt6.QtWidgets import QSizePolicy, QWidget
 
 from ..ui_style import UI_Style
+from .popup_tooltip import get_shared_tooltip
 from .widget_utils import set_pointer_cursor
 
 # ---- 几何 ----------------------------------------------------------------
@@ -397,13 +398,14 @@ class SegmentedRadioGroup(QWidget):
     def _update_tooltip(self, index: int) -> None:
         self._tooltip_timer.stop()
         self._pending_tooltip_index = index
+        self._hide_tooltip()
         if not self.isEnabled() or index < 0:
-            QToolTip.hideText()
             return
         if self._tooltip_text(index):
             self._tooltip_timer.start()
-        else:
-            QToolTip.hideText()
+
+    def _hide_tooltip(self) -> None:
+        get_shared_tooltip().hide()
 
     def _tooltip_text(self, index: int) -> str | None:
         if not 0 <= index < self._option_count:
@@ -441,11 +443,9 @@ class SegmentedRadioGroup(QWidget):
             return
         text = self._tooltip_text(index)
         if not text:
+            self._hide_tooltip()
             return
-        content = self._content_rect()
-        x = content.left() + (index + 0.5) * self._segment_width
-        global_pos = self.mapToGlobal(QPoint(int(x), self.height()))
-        QToolTip.showText(global_pos, text, self)
+        get_shared_tooltip().show_near_cursor(text, QCursor.pos(), self)
 
     # ---- 键盘 / 焦点 -----------------------------------------------------
     def keyPressEvent(self, event) -> None:
