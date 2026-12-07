@@ -60,6 +60,8 @@ DRAW_PADDING = 6
 ICON_TEXT_GAP = 6
 TEXT_SIZE = UI_Style.default_text_size
 MIN_FRAME_HEIGHT = 22
+# 每段硬下限：正常布局下宽度由内容撑开，只有外力把控件压窄时才会触底
+MIN_SEGMENT_WIDTH = 20
 
 # 大框内边距之和（1px 描边 + 2px padding），以及从控件外缘到内容区的总内缩
 FRAME_INSET = FRAME_BORDER + FRAME_PADDING
@@ -109,7 +111,6 @@ class SegmentedRadioGroup(QWidget):
         tooltips: Sequence[str | None] | None = None,
         *,
         height: int = UI_Style.element_height,
-        min_segment_width: int = 60,
         expand: bool = False,
         icon_size: int = 18,
         parent=None,
@@ -118,13 +119,10 @@ class SegmentedRadioGroup(QWidget):
 
         if height < MIN_FRAME_HEIGHT:
             raise ValueError(f"height must be >= {MIN_FRAME_HEIGHT}")
-        if min_segment_width < 20:
-            raise ValueError("min_segment_width must be >= 20")
         if icon_size < 8:
             raise ValueError("icon_size must be >= 8")
 
         self._height = int(height)
-        self._min_segment_width = int(min_segment_width)
         self._expand = bool(expand)
         self._icon_size = int(icon_size)
 
@@ -220,7 +218,7 @@ class SegmentedRadioGroup(QWidget):
         fm = QFontMetrics(self.font())
         max_content = max(self._content_width(opt, fm) for opt in self._options)
         self._base_segment_width = max(
-            float(self._min_segment_width), max_content + 2 * H_TEXT_PADDING
+            float(MIN_SEGMENT_WIDTH), max_content + 2 * H_TEXT_PADDING
         )
         frame_width = (
             self._option_count * self._base_segment_width + 2 * FRAME_INSET
@@ -250,7 +248,7 @@ class SegmentedRadioGroup(QWidget):
     def _refresh_segment_width(self) -> None:
         content_width = self.width() - 2 * CONTENT_INSET
         self._segment_width = max(
-            float(self._min_segment_width),
+            float(MIN_SEGMENT_WIDTH),
             content_width / self._option_count,
         )
 
@@ -645,7 +643,6 @@ def create_segmented_radio_group(
     tooltips: Sequence[str | None] | None = None,
     *,
     height: int = UI_Style.element_height,
-    min_segment_width: int = 60,
     expand: bool = False,
     icon_size: int = 18,
 ) -> SegmentedRadioGroup:
@@ -654,7 +651,6 @@ def create_segmented_radio_group(
         options,
         tooltips,
         height=height,
-        min_segment_width=min_segment_width,
         expand=expand,
         icon_size=icon_size,
     )
