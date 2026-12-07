@@ -34,6 +34,7 @@ from .media_input_probe_widget import MediaInputProbeWidget
 from .nav_bar import SegmentedNavBar
 from .output_log import OutputLogWidget
 from .overlay_widget import OverlayWidget
+from .param_columns import ParamColumns
 from .path_display import create_path_display
 from .range_visualizer import RangeVisualizer
 from .scrollable_image_label import ScrollableImageLabel
@@ -53,6 +54,7 @@ __all__ = [
     "OutlineButton",
     "OutputLogWidget",
     "OverlayWidget",
+    "ParamColumns",
     "PointerCursorButton",
     "RangeVisualizer",
     "ScrollableImageLabel",
