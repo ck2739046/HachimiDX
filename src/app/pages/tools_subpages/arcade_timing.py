@@ -241,7 +241,6 @@ class ArcadeTimingPage(BaseOutputPage):
     def _build_preview_section(self) -> None:
 
         self.waveform_label = ScrollableImageLabel()
-        self.waveform_label.setMinimumHeight(210)
         self.waveform_label.hide()
         self.content_layout.addWidget(self.waveform_label)
 

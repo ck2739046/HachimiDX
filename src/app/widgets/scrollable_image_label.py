@@ -75,9 +75,11 @@ class _DragLabel(QLabel):
 class ScrollableImageLabel(QWidget):
     """A horizontally scrollable image viewer with mouse-drag panning.
 
+    高度由 set_image() 按「图片高度 + 横向滚动条（含边框）」自动给出，
+    调用方不需要另外设置最小高度。
+
     Usage:
         label = ScrollableImageLabel()
-        label.setMinimumHeight(210)
         label.set_image(QPixmap("wave.png"))
         label.clear_image()
     """
@@ -99,10 +101,24 @@ class ScrollableImageLabel(QWidget):
 
         layout.addWidget(self._scroll)
 
+    def _scroll_chrome_height(self) -> int:
+        """滚动区占用、但视口拿不到的额外高度：横向滚动条 + 上下边框。
+
+        图片比视口宽时横向滚动条会出现，视口高度会少掉这一截；
+        控件高度按图片高度补上它，图片底部才不会被滚动条挤掉。
+        """
+
+        return (
+            self._scroll.horizontalScrollBar().sizeHint().height()
+            + 2 * self._scroll.frameWidth()
+        )
+
     def set_image(self, pixmap: QPixmap) -> None:
         """Display pixmap at its native resolution and make the widget visible."""
         self._label.setPixmap(pixmap)
         self._label.setFixedSize(pixmap.size())
+        self.setMinimumHeight(pixmap.height() + self._scroll_chrome_height())
+        self.updateGeometry()
         self.show()
 
     def clear_image(self) -> None:
