@@ -779,7 +779,7 @@ en_US:
       ui_bpm_type_label: "BPM Type: "
       ui_bpm_type_static: "Static"
       ui_bpm_type_dynamic: "Dynamic"
-      ui_input_static_bpm_label: " Input Static BPM: "
+      ui_input_static_bpm_label: "  Input Static BPM: "
       ui_static_bpm_help: |
         Only static BPM is supported (no tempo changes).
         Supports integers or up to 3 decimal places.

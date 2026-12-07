@@ -764,9 +764,9 @@ zh_CN:
       #   仅推荐在 30/60 帧的视频中启用。
 
       ui_bpm_type_label: "BPM 类型: "
-      ui_bpm_type_static: "静态 BPM"
-      ui_bpm_type_dynamic: "动态 BPM"
-      ui_input_static_bpm_label: " 请输入静态 BPM: "
+      ui_bpm_type_static: "静态"
+      ui_bpm_type_dynamic: "动态"
+      ui_input_static_bpm_label: "  请输入静态 BPM: "
       ui_static_bpm_help: |
         仅支持静态 BPM (全程不变速)
         支持整数或最多三位小数

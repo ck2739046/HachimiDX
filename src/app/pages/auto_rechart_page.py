@@ -22,7 +22,6 @@ from ..widgets import (
     RangeVisualizer,
     SegmentOption,
     create_check_box,
-    create_combo_box,
     create_directory_selection_row,
     create_divider,
     create_file_selection_row,
@@ -79,7 +78,7 @@ class AutoRechartPage(BaseOutputPage):
         self.skip_export_help = None  # adv 由row控制
 
         # analyze panel
-        self.bpm_type_combo_box = None
+        self.bpm_type_segmented = None
         self.input_static_bpm_label = None
         self.static_bpm_line_edit = None
         self.static_bpm_help = None
@@ -143,7 +142,7 @@ class AutoRechartPage(BaseOutputPage):
             return False
 
         # 检测是否已设置 BPM（静态数值或动态配置）
-        is_static = self.bpm_type_combo_box.currentIndex() == 0
+        is_static = self.bpm_type_segmented.currentIndex() == 0
         has_bpm = (is_static and self.static_bpm_line_edit.text().strip()) or (
             not is_static and self.bpm_config_path_display.text().strip()
         )
@@ -156,7 +155,7 @@ class AutoRechartPage(BaseOutputPage):
                 return False
 
         # 仅覆盖 BPM 设置（切到动态 BPM + 填入 config 路径）
-        self.bpm_type_combo_box.setCurrentIndex(1)  # 动态 BPM
+        self.bpm_type_segmented.setCurrentIndex(1, animate=False)  # 动态 BPM
         self.bpm_config_path_display.setText(bpm_config_path)
         return True
 
@@ -438,15 +437,19 @@ class AutoRechartPage(BaseOutputPage):
         analyze_divider = create_divider(i18n.t(f"{I18N_Prefix}.ui_analyze_divider"))
         layout.addWidget(analyze_divider)
 
-        # Row 1 (BPM type combo + static input / dynamic config file)
+        # Row 1 (BPM type segmented + static input / dynamic config file)
         bpm_type_label = create_label(i18n.t(f"{I18N_Prefix}.ui_bpm_type_label"))
-        self.bpm_type_combo_box = create_combo_box(
-            items=[
-                i18n.t(f"{I18N_Prefix}.ui_bpm_type_static"),
-                i18n.t(f"{I18N_Prefix}.ui_bpm_type_dynamic"),
-            ],
-            default_index=0,
-            length=93,
+        self.bpm_type_segmented = create_segmented_radio_group(
+            [
+                SegmentOption(
+                    label=i18n.t(f"{I18N_Prefix}.ui_bpm_type_static"),
+                    value="static",
+                ),
+                SegmentOption(
+                    label=i18n.t(f"{I18N_Prefix}.ui_bpm_type_dynamic"),
+                    value="dynamic",
+                ),
+            ]
         )
         self.input_static_bpm_label = create_label(
             i18n.t(f"{I18N_Prefix}.ui_input_static_bpm_label")
@@ -473,7 +476,7 @@ class AutoRechartPage(BaseOutputPage):
 
         row = self.create_row(
             bpm_type_label,
-            self.bpm_type_combo_box,
+            self.bpm_type_segmented,
             self.input_static_bpm_label,
             self.static_bpm_line_edit,
             self.static_bpm_help,
@@ -536,7 +539,7 @@ class AutoRechartPage(BaseOutputPage):
 
         # 连接信号
         self.chart_lv_combo_box.currentIndexChanged.connect(self._on_chart_lv_changed)
-        self.bpm_type_combo_box.currentIndexChanged.connect(self._on_bpm_type_changed)
+        self.bpm_type_segmented.currentChanged.connect(self._on_bpm_type_changed)
 
     def _build_common_panel(self):
 
@@ -771,7 +774,7 @@ class AutoRechartPage(BaseOutputPage):
                 # BPM 二选一：
                 #   index 0 = 静态 BPM → 写 bpm
                 #   index 1 = 动态 BPM → 写 bpm_config
-                is_static_bpm = self.bpm_type_combo_box.currentIndex() == 0
+                is_static_bpm = self.bpm_type_segmented.currentIndex() == 0
                 if is_static_bpm:
                     raw_data.update(
                         {
