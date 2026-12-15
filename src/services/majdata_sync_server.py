@@ -73,8 +73,6 @@ class VideoSyncServer:
         self.udp_socket.bind(("localhost", self.listen_port))
         self.udp_socket.settimeout(_DEBOUNCE_SEC + 0.001)  # 设置 timeout 为防抖周期
 
-        print(f"[VideoSync] Server started on port {self.listen_port}")
-
         def run_server():
             while self.running:
                 try:
@@ -118,8 +116,6 @@ class VideoSyncServer:
                 self.server_thread.join(timeout=_DEBOUNCE_SEC * 3)
         except Exception:
             pass
-
-        print("[VideoSync] Server stopped")
 
     def set_media_player(self, media_player) -> None:
         self.media_player = media_player
@@ -221,7 +217,6 @@ class VideoSyncServer:
 
                 mp.play()
 
-                print(f"[VideoSync] Play, at {video_time:.3f}s")
             except Exception as e:
                 print(f"[VideoSync] UI play_action error: {e}")
 
@@ -232,9 +227,6 @@ class VideoSyncServer:
             return
 
         self._schedule_delayed_play(delay_seconds, play_action)
-        print(
-            f"[VideoSync] Play scheduled in {delay_seconds:.3f}s, at {video_time:.3f}s"
-        )
 
     def _handle_pause(self, data) -> None:
 
@@ -259,7 +251,6 @@ class VideoSyncServer:
                 mp.setPosition(int(video_time * 1000))
                 self.last_position = video_time
 
-                print(f"[VideoSync] Pause, at {video_time:.3f}s")
             except Exception as e:
                 print(f"[VideoSync] UI pause_action error: {e}")
 
