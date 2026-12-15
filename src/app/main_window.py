@@ -140,10 +140,9 @@ class MainWindow(QMainWindow):
         # 启动 MajdataSession
         self._majdata_session = MajdataSession(self)
         self._majdata_session.ready.connect(self._on_majdata_ready)
-        # 结果刻意不处理，但保留变量：下面注释掉的检查要用它
-        result = self._majdata_session.start()  # noqa: F841
-        # if not result.is_ok:
-        #     print(f"--Warning: MajdataSession.start failed: {result.error_msg}")
+        result = self._majdata_session.start()
+        if not result.is_ok:
+            print(print_op_result(result))
 
         # Majdata 页面的 restart maj 请求
         self.majdata_page.restart_requested.connect(self._majdata_session.restart)
