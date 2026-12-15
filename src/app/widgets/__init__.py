@@ -38,8 +38,8 @@ from .path_display import create_path_display
 from .range_visualizer import RangeVisualizer
 from .scrollable_image_label import ScrollableImageLabel
 from .segmented_radio import (
-    SegmentOption,
     SegmentedRadioGroup,
+    SegmentOption,
     create_segmented_radio_group,
 )
 from .slider import create_slider
@@ -68,8 +68,8 @@ __all__ = [
     "StyledCheckBox",
     "StyledComboBox",
     "StyledLineEdit",
-    "ToolTipComboBox",
     "ToggleSwitch",
+    "ToolTipComboBox",
     "create_button",
     "create_check_box",
     "create_clickable_label",

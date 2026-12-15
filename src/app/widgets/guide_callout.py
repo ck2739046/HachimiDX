@@ -273,9 +273,8 @@ class GuideCallout(QWidget):
             QEvent.Type.Move,
             QEvent.Type.Resize,
             QEvent.Type.Show,
-        ):
-            if obj is self._tracked_parent or obj is self._tracked_target:
-                self._position()
+        ) and (obj is self._tracked_parent or obj is self._tracked_target):
+            self._position()
         return False
 
     # --------------------------------------------------------------- geometry

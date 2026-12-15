@@ -101,7 +101,9 @@ class MainNavigation(ElaNavigationBar):
         colors = UI_Style.COLORS
         self.setIsTransparent(True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.setStyleSheet(f"MainNavigation {{ background-color: {colors['nav_bg']}; }}")
+        self.setStyleSheet(
+            f"MainNavigation {{ background-color: {colors['nav_bg']}; }}"
+        )
 
         # Ela 用这两个主题色绘制导航项的选中、悬停和按下状态。
         dark = ElaThemeType.ThemeMode.Dark

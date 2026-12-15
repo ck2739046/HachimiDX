@@ -435,9 +435,7 @@ class SettingsPage(BaseOutputPage):
             self.language_segmented,
             self._add_restart_hint(S_Defs.language.key),
         )
-        self.language_segmented.currentValueChanged.connect(
-            self._on_language_changed
-        )
+        self.language_segmented.currentValueChanged.connect(self._on_language_changed)
 
         self.check_update_checkbox = create_check_box()
         self.check_update_checkbox.toggled.connect(self._on_check_update_toggled)
@@ -510,9 +508,7 @@ class SettingsPage(BaseOutputPage):
         self.reset_button.clicked.connect(self.on_reset_clicked)
 
     # ── 通用报告 ─────────────────────────────────────────────────
-    def _report_failure(
-        self, title: str, handling: str, result: OpResult[Any]
-    ) -> None:
+    def _report_failure(self, title: str, handling: str, result: OpResult[Any]) -> None:
         """失败固定三段：报错显示、处理、原样打印整个 OpResult。"""
         self.output_widget.append_text(title)
         self.output_widget.append_text(
@@ -520,9 +516,7 @@ class SettingsPage(BaseOutputPage):
         )
         self.output_widget.append_text(print_op_result(result))
 
-    def _report_failure_detail(
-        self, title: str, handling: str, detail: str
-    ) -> None:
+    def _report_failure_detail(self, title: str, handling: str, detail: str) -> None:
         """没有 OpResult 的分支：第三段换成原始详情文本。"""
         self.output_widget.append_text(title)
         self.output_widget.append_text(
@@ -578,9 +572,7 @@ class SettingsPage(BaseOutputPage):
             )
             self._saved_values = dict(settings)
 
-            self._set_combo_value(
-                self.model_backend_combo_box, self._persisted_backend
-            )
+            self._set_combo_value(self.model_backend_combo_box, self._persisted_backend)
             ffmpeg_value = settings[S_Defs.ffmpeg_hw_encoder.key]
             self._set_combo_value(
                 self.ffmpeg_hw_encoder_combo_box,
@@ -616,8 +608,7 @@ class SettingsPage(BaseOutputPage):
         if backend is None:
             return False
         return not (
-            backend == self._persisted_backend
-            and self._persisted_device is not None
+            backend == self._persisted_backend and self._persisted_device is not None
         )
 
     def _inference_hint_for_selection(self) -> InferenceHintStatus:
@@ -735,9 +726,7 @@ class SettingsPage(BaseOutputPage):
         if status.text_key is None:
             self.ffmpeg_detect_status_label.setVisible(False)
             return
-        self.ffmpeg_detect_status_label.setText(
-            ffmpeg_status_text(status, encoder)
-        )
+        self.ffmpeg_detect_status_label.setText(ffmpeg_status_text(status, encoder))
         self.ffmpeg_detect_status_label.setStyleSheet(
             f"color: {UI_Style.COLORS[status.level]}; font-size: 12px;"
         )
@@ -751,7 +740,9 @@ class SettingsPage(BaseOutputPage):
         self._save_item(S_Defs.ffmpeg_hw_encoder.key, value)
 
     def _refresh_check_ffmpeg_encoder_ui(self, encoder_value: str | None) -> None:
-        options = [str(item) for item in S_Defs.ffmpeg_hw_encoder.constraints["options"]]
+        options = [
+            str(item) for item in S_Defs.ffmpeg_hw_encoder.constraints["options"]
+        ]
         current_value = self.ffmpeg_hw_encoder_combo_box.currentText().strip()
 
         self.ffmpeg_hw_encoder_combo_box.blockSignals(True)
@@ -808,9 +799,7 @@ class SettingsPage(BaseOutputPage):
                 return False
             self._preempting_runner_id = runner_id
             self.output_widget.append_text(
-                i18n.t(
-                    f"{I18N_Prefix}.log_info_preempt_requested", action=action_name
-                )
+                i18n.t(f"{I18N_Prefix}.log_info_preempt_requested", action=action_name)
             )
             return True
         return self._start_worker_now(cmd, worker_type, backend, action_name)
@@ -917,9 +906,7 @@ class SettingsPage(BaseOutputPage):
                 result,
             )
             return
-        self.output_widget.append_text(
-            i18n.t(f"{I18N_Prefix}.notice_cancel_requested")
-        )
+        self.output_widget.append_text(i18n.t(f"{I18N_Prefix}.notice_cancel_requested"))
 
     def on_cancel_check_model_button_clicked(self) -> None:
         self._cancel_model_task("check")
@@ -1141,9 +1128,7 @@ class SettingsPage(BaseOutputPage):
                 else None
             )
             self._persisted_device_half = (
-                bool(config.inference_device_half)
-                if self._persisted_device
-                else False
+                bool(config.inference_device_half) if self._persisted_device else False
             )
         self._set_inference_hint(InferenceHintStatus.HIDDEN)
         return True
@@ -1247,9 +1232,7 @@ class SettingsPage(BaseOutputPage):
             self._set_environment_status(EnvironmentStatus.UNAVAILABLE)
             self._set_model_status(None)
             self._set_inference_hint(InferenceHintStatus.HIDDEN)
-            self.output_widget.append_text(
-                i18n.t(f"{I18N_Prefix}.log_info_no_devices")
-            )
+            self.output_widget.append_text(i18n.t(f"{I18N_Prefix}.log_info_no_devices"))
             self._sync_ui_state()
             return
 
@@ -1269,14 +1252,10 @@ class SettingsPage(BaseOutputPage):
             )
         error_msg = getattr(ended, "error_msg", None)
         if error_msg:
-            details.append(
-                i18n.t(f"{I18N_Prefix}.log_detail_error", error=error_msg)
-            )
+            details.append(i18n.t(f"{I18N_Prefix}.log_detail_error", error=error_msg))
         worker_result = getattr(ended, "result", None)
         if worker_result is None:
-            details.append(
-                i18n.t(f"{I18N_Prefix}.log_detail_worker_result_missing")
-            )
+            details.append(i18n.t(f"{I18N_Prefix}.log_detail_worker_result_missing"))
         elif not worker_result.is_ok:
             details.append(
                 i18n.t(
@@ -1284,9 +1263,7 @@ class SettingsPage(BaseOutputPage):
                     error=worker_result.error_msg or worker_result.source,
                 )
             )
-        title = i18n.t(
-            f"{I18N_Prefix}.log_title_check_failed", backend=backend or ""
-        )
+        title = i18n.t(f"{I18N_Prefix}.log_title_check_failed", backend=backend or "")
         handling = i18n.t(f"{I18N_Prefix}.log_handling_check_failed")
         if details:
             self._report_failure_detail(title, handling, "\n".join(details))
@@ -1354,6 +1331,7 @@ class SettingsPage(BaseOutputPage):
             backend=backend,
             action_name=i18n.t(f"{I18N_Prefix}.ui_convert_model_button"),
         )
+
     def _handle_convert_runner_ended(self, backend: str | None, ended) -> None:
         if getattr(ended, "cancelled", False):
             self.output_widget.append_text(
@@ -1394,7 +1372,9 @@ class SettingsPage(BaseOutputPage):
         device_item = self._current_device_item()
         if device_item is None:
             self._report_failure_detail(
-                i18n.t(f"{I18N_Prefix}.log_title_convert_failed", backend=backend or ""),
+                i18n.t(
+                    f"{I18N_Prefix}.log_title_convert_failed", backend=backend or ""
+                ),
                 i18n.t(f"{I18N_Prefix}.log_handling_convert_failed"),
                 i18n.t(f"{I18N_Prefix}.log_detail_no_device"),
             )
@@ -1407,7 +1387,9 @@ class SettingsPage(BaseOutputPage):
         )
         if not path_result.is_ok:
             self._report_failure(
-                i18n.t(f"{I18N_Prefix}.log_title_convert_failed", backend=backend or ""),
+                i18n.t(
+                    f"{I18N_Prefix}.log_title_convert_failed", backend=backend or ""
+                ),
                 i18n.t(f"{I18N_Prefix}.log_handling_convert_failed")
                 + "\n"
                 + i18n.t(f"{I18N_Prefix}.notice_model_missing_instruction"),
@@ -1484,17 +1466,11 @@ class SettingsPage(BaseOutputPage):
 
         self._refresh_check_ffmpeg_encoder_ui(encoder_value)
         if encoder_value:
-            saved = self._save_item(
-                S_Defs.ffmpeg_hw_encoder.key, encoder_value
-            )
+            saved = self._save_item(S_Defs.ffmpeg_hw_encoder.key, encoder_value)
             if saved:
-                self._set_ffmpeg_status(
-                    FfmpegDetectStatus.APPLIED, encoder_value
-                )
+                self._set_ffmpeg_status(FfmpegDetectStatus.APPLIED, encoder_value)
             else:
-                self._set_ffmpeg_status(
-                    FfmpegDetectStatus.NOT_APPLIED, encoder_value
-                )
+                self._set_ffmpeg_status(FfmpegDetectStatus.NOT_APPLIED, encoder_value)
         else:
             self._set_ffmpeg_status(FfmpegDetectStatus.NO_ENCODER)
             self.output_widget.append_text(
@@ -1626,9 +1602,5 @@ class SettingsPage(BaseOutputPage):
         )
         self.cancel_check_model_button.setVisible(self._task_state.can_cancel_check)
         self.cancel_check_model_button.setEnabled(self._task_state.can_cancel_check)
-        self.cancel_convert_model_button.setVisible(
-            self._task_state.can_cancel_convert
-        )
-        self.cancel_convert_model_button.setEnabled(
-            self._task_state.can_cancel_convert
-        )
+        self.cancel_convert_model_button.setVisible(self._task_state.can_cancel_convert)
+        self.cancel_convert_model_button.setEnabled(self._task_state.can_cancel_convert)

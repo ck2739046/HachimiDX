@@ -30,9 +30,7 @@ class ToggleSwitch(QAbstractButton):
         self.setCheckable(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setFixedSize(TRACK_WIDTH, TRACK_HEIGHT)
-        self.setSizePolicy(
-            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
-        )
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         set_pointer_cursor(self)
 
         self._hover = False
@@ -52,9 +50,7 @@ class ToggleSwitch(QAbstractButton):
         self._position = max(0.0, min(1.0, float(value)))
         self.update()
 
-    knobPosition = pyqtProperty(
-        float, _get_knob_position, _set_knob_position
-    )
+    knobPosition = pyqtProperty(float, _get_knob_position, _set_knob_position)
 
     def _on_toggled(self, checked: bool) -> None:
         target = 1.0 if checked else 0.0
@@ -123,9 +119,7 @@ class ToggleSwitch(QAbstractButton):
         knob_y = (track.height() - knob_diameter) / 2
         painter.setBrush(knob_color)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawEllipse(
-            QRectF(knob_x, knob_y, knob_diameter, knob_diameter)
-        )
+        painter.drawEllipse(QRectF(knob_x, knob_y, knob_diameter, knob_diameter))
 
         painter.end()
 

@@ -44,7 +44,9 @@ class RunFFmpegPage(BaseOutputPage):
 
         # video widgets
         self.video_quality_line_edit = None
-        self._video_quality_encoder = None  # 质量输入框当前默认值/placeholder 对应的编码器
+        self._video_quality_encoder = (
+            None  # 质量输入框当前默认值/placeholder 对应的编码器
+        )
         self.video_resolution_combo_box = None
         self.video_center_crop_check_box = None
         self.video_center_crop_label = None
@@ -187,9 +189,7 @@ class RunFFmpegPage(BaseOutputPage):
             audio_sample_rate_label,
             self.audio_sample_rate_segmented,
         )
-        self.param_columns.add_row(
-            1, audio_volume_label, self.audio_volume_line_edit
-        )
+        self.param_columns.add_row(1, audio_volume_label, self.audio_volume_line_edit)
         self.audio_overlay = OverlayWidget(self.param_columns.body(1))
         self.audio_overlay.show()
 

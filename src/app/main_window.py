@@ -221,9 +221,7 @@ class MainWindow(QMainWindow):
 
     def _prepare_model_setup_notice(self) -> None:
         """取走本次 receipt 的模型设置提醒，并在首次显示前切到设置页。"""
-        self._pending_model_setup_notice = (
-            AllServices.take_pending_model_setup_notice()
-        )
+        self._pending_model_setup_notice = AllServices.take_pending_model_setup_notice()
         if not self._pending_model_setup_notice or AppInfoManage.is_lite():
             self._pending_model_setup_notice = False
             return

@@ -15,8 +15,8 @@ tooltip 可以在选项上给，也可以通过构造参数的 tooltips 列表�
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 from PyQt6.QtCore import (
     QEasingCurve,
@@ -220,17 +220,13 @@ class SegmentedRadioGroup(QWidget):
         self._base_segment_width = max(
             float(MIN_SEGMENT_WIDTH), max_content + 2 * H_TEXT_PADDING
         )
-        frame_width = (
-            self._option_count * self._base_segment_width + 2 * FRAME_INSET
-        )
-        self._base_widget_width = int(round(frame_width))
+        frame_width = self._option_count * self._base_segment_width + 2 * FRAME_INSET
+        self._base_widget_width = round(frame_width)
         self._widget_height = self._height
 
         self.setFixedHeight(self._widget_height)
         if self._expand:
-            self.setSizePolicy(
-                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
-            )
+            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             self.setMinimumWidth(self._base_widget_width)
             self.resize(self._base_widget_width, self._widget_height)
         else:
@@ -300,10 +296,7 @@ class SegmentedRadioGroup(QWidget):
         if user:
             if not self.isEnabled():
                 return False
-            if (
-                self._cooldown.isValid()
-                and self._cooldown.elapsed() < COOLDOWN_MS
-            ):
+            if self._cooldown.isValid() and self._cooldown.elapsed() < COOLDOWN_MS:
                 return False
             self._cooldown.restart()
 
@@ -433,11 +426,7 @@ class SegmentedRadioGroup(QWidget):
 
     def _show_tooltip(self) -> None:
         index = self._pending_tooltip_index
-        if (
-            index < 0
-            or index != self._hover_index
-            or not self.isEnabled()
-        ):
+        if index < 0 or index != self._hover_index or not self.isEnabled():
             return
         text = self._tooltip_text(index)
         if not text:
@@ -570,9 +559,7 @@ class SegmentedRadioGroup(QWidget):
             border,
         )
 
-    def _draw_labels(
-        self, painter: QPainter, content: QRectF, enabled: bool
-    ) -> None:
+    def _draw_labels(self, painter: QPainter, content: QRectF, enabled: bool) -> None:
         fm = QFontMetrics(self.font())
         painter.setFont(self.font())
         center_y = content.center().y()
@@ -594,24 +581,18 @@ class SegmentedRadioGroup(QWidget):
                 )
             text_width = float(fm.horizontalAdvance(text)) if text else 0.0
             icon_width = float(self._icon_size) if self._has_icon(option) else 0.0
-            gap = (
-                float(ICON_TEXT_GAP)
-                if text_width > 0 and icon_width > 0
-                else 0.0
-            )
+            gap = float(ICON_TEXT_GAP) if text_width > 0 and icon_width > 0 else 0.0
             group_width = icon_width + gap + text_width
             start_x = center_x - group_width / 2
 
             if icon_width > 0:
                 icon_rect = QRect(
-                    int(round(start_x)),
-                    int(round(center_y - icon_width / 2)),
+                    round(start_x),
+                    round(center_y - icon_width / 2),
                     self._icon_size,
                     self._icon_size,
                 )
-                self._draw_icon(
-                    painter, option, icon_rect, enabled
-                )
+                self._draw_icon(painter, option, icon_rect, enabled)
                 start_x += icon_width + gap
 
             if text:

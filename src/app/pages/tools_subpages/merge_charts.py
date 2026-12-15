@@ -407,7 +407,9 @@ class MergeChartsPage(BaseOutputPage):
             level_label = create_label(level_text)
             level_label.setFixedWidth(_LEVEL_LABEL_WIDTH)
             combo = create_combo_box(show_tooltip=True)
-            designer_edit = create_line_edit(length=_DESIGNER_EDIT_WIDTH, clear_button=True)
+            designer_edit = create_line_edit(
+                length=_DESIGNER_EDIT_WIDTH, clear_button=True
+            )
             level_edit = create_line_edit(length=_LEVEL_EDIT_WIDTH)
             level_row = _LevelRow(
                 combo_box=combo,

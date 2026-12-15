@@ -66,9 +66,7 @@ class InstallReceiptManage:
             )
 
         changes: dict[str, Any] = {
-            key: data[key]
-            for key in _RECEIPT_SETTING_KEYS
-            if data.get(key) is not None
+            key: data[key] for key in _RECEIPT_SETTING_KEYS if data.get(key) is not None
         }
 
         if changes:

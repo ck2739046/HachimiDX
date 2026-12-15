@@ -732,7 +732,7 @@ class AutoRechartPage(BaseOutputPage):
                     )
 
             # 高等级谱面 + 低帧率视频 弹警告
-            if raw_data[AC_Defs.is_analyze_enabled.key]:  # noqa: SIM102
+            if raw_data[AC_Defs.is_analyze_enabled.key]:
                 chart_lv = try_int(self.chart_lv_combo_box.currentText())
                 fps = try_float(self.chart_confirm_video_input.selected_video_fps)
                 # 先判可用性再判阈值，比四条件长链更好懂，故豁免 SIM102
