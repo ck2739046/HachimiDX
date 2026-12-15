@@ -147,6 +147,9 @@ def main() -> int:
         return 3
 
     # 创建应用
+    # PyPI 的 Qt 6.7 Windows wheel 未打包 Qt FFmpeg 插件所需的 FFmpeg DLL。
+    if sys.platform == "win32":
+        os.environ.setdefault("QT_MEDIA_BACKEND", "windows")
     app = QApplication(sys.argv)
     eApp.init()  # 注册 Ela 导航按钮使用的图标字体
     app.aboutToQuit.connect(AllServices.shutdown_all)
