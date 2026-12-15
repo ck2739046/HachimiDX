@@ -4,9 +4,9 @@ from typing import Literal
 from .model_inference_config import MODEL_BACKEND_OPTIONS
 
 # 窗口尺寸硬性边界常量（不写入 settings.json，不在设置页配置）
-MAIN_APP_W_MIN = 1273
+MAIN_APP_W_MIN = 1000
 MAIN_APP_W_MAX = 9999
-MAIN_APP_H_MIN = 930
+MAIN_APP_H_MIN = 820
 MAIN_APP_H_MAX = 9999
 
 
@@ -148,7 +148,7 @@ class SettingsConfig_Definitions:
         key="main_app_w_default",
         type="int",
         group="window",
-        default=1300,
+        default=1240,
         constraints={"ge": MAIN_APP_W_MIN, "le": MAIN_APP_W_MAX},
     )
 
@@ -156,7 +156,7 @@ class SettingsConfig_Definitions:
         key="main_app_h_default",
         type="int",
         group="window",
-        default=930,
+        default=840,
         constraints={"ge": MAIN_APP_H_MIN, "le": MAIN_APP_H_MAX},
     )
 
