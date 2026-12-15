@@ -10,8 +10,10 @@ except ImportError:
     from win32 import win32gui
 
 import i18n
-from PyQt6.QtCore import QTimer, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QWindow
+from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from src.core.schemas.op_result import OpResult, err, ok
@@ -20,6 +22,7 @@ from src.services import MajdataCommandClient
 
 from ..ui_style import UI_Style
 from ..widgets import (
+    SquareWidget,
     create_check_box,
     create_combo_box,
     create_directory_selection_row,
@@ -27,7 +30,6 @@ from ..widgets import (
     create_split_drop_button,
     widget_utils,
 )
-from ..widgets.majdata_preview import MajdataPreviewPanel
 
 _MAJDATA_PAGE_INSTANCE: MajdataPage | None = None
 
@@ -85,6 +87,32 @@ _REFRESH_SPECS = {
 }
 
 
+class MajdataPreviewPanel(QWidget):
+    """上方嵌入 MajdataView，下方播放同步视频。"""
+
+    def __init__(self, player: QMediaPlayer | None, parent: QWidget) -> None:
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(UI_Style.widget_spacing)
+
+        self._view = SquareWidget()
+        layout.addWidget(self._view)
+        video_area = SquareWidget()
+        layout.addWidget(video_area)
+        video = QVideoWidget()
+        video.setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatioByExpanding)
+        video_area.layout().addWidget(video)
+        if player is not None:
+            player.setVideoOutput(video)
+
+    def set_majdata_view_hwnd(self, hwnd: int) -> None:
+        layout = self._view.layout()
+        widget_utils.clear_layout(layout)
+        window = QWindow.fromWinId(hwnd)
+        layout.addWidget(QWidget.createWindowContainer(window, self))
+
+
 class MajdataPage(QWidget):
     # 请求重启 Maj（关闭后重新启动），由 MainWindow 连接到 MajdataSession.restart
     restart_requested = pyqtSignal()
@@ -115,14 +143,9 @@ class MajdataPage(QWidget):
 
     def _setup_ui(self) -> None:
 
-        workspace = QHBoxLayout(self)
-        workspace.setContentsMargins(0, 0, 0, 0)
-        workspace.setSpacing(UI_Style.widget_spacing)
-        self.preview = MajdataPreviewPanel(self._media_player)
-        workspace.addWidget(self.preview)
-
-        layout = QVBoxLayout()
-        workspace.addLayout(layout, 1)
+        self.preview = MajdataPreviewPanel(self._media_player, self)
+        self._editor = QWidget(self)
+        layout = QVBoxLayout(self._editor)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
@@ -139,6 +162,17 @@ class MajdataPage(QWidget):
         embed_layout.setContentsMargins(0, 0, 0, 0)
         embed_layout.setSpacing(0)
         layout.addWidget(self._majdataedit_placeholder, 1)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        # 同一轮定位两列，避免预览在自己的 resizeEvent 中改宽后编辑区滞后一帧。
+        rect = self.contentsRect()
+        gap = UI_Style.widget_spacing
+        # 窄高窗口给编辑区至少保留一半宽度，同时保持两个预览为正方形。
+        height = min(rect.height(), rect.width())
+        width = max(0, (height - gap) // 2)
+        self.preview.setGeometry(rect.x(), rect.y(), width, height)
+        self._editor.setGeometry(rect.adjusted(width + gap, 0, 0, 0))
 
     def set_edit_hwnd(self, hwnd: int) -> None:
         """Embed MajdataEdit by hwnd."""

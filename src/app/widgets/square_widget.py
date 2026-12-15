@@ -11,7 +11,7 @@ from ..ui_style import UI_Style
 class SquareWidget(QWidget):
     """
     正方形 Widget
-    宽度由 MajdataPreviewPanel 根据可用高度计算
+    宽度由 MajdataPage 根据可用高度计算
     """
 
     def __init__(self, parent=None):
