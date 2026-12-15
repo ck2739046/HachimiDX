@@ -734,11 +734,11 @@ en_US:
         - track_result.txt
         - preprocess_result.txt
 
-      ui_song_name_label: "Song Name: "
-      ui_video_mode_label: "Footage Source: "
+      ui_song_name_label: "Song Name"
+      ui_video_mode_label: "Source Type"
       ui_video_mode_source_label: "Native capture"
       ui_video_mode_camera_label: "External camera"
-      ui_need_screen_rectification_label: "  Screen Rectification: "
+      ui_need_screen_rectification_label: "Rectify Screen"
       ui_need_screen_rectification_help: |
         Expected input: camera facing the screen directly, with content centered 
                         and filling the entire frame.
@@ -748,8 +748,8 @@ en_US:
 
         If your input is already properly aligned, leave this option unchecked.
 
-      ui_start_sec_label: "Start Time: "
-      ui_trim_end_label: "End Time: "
+      ui_start_sec_label: "Start Time"
+      ui_trim_end_label: "End Time"
       ui_start_sec_help: |
         Controls the starting position of the output file.
 
@@ -760,13 +760,13 @@ en_US:
 
         Example: 2.5 → Cuts off the first 2.5 seconds.
 
-      ui_skip_detect_label: "Skip Detect: "
+      ui_skip_detect_label: "Skip Detect"
       ui_skip_detect_help: |
         Skip frame-by-frame note detection and directly read
         the existing detection result (detect_result.txt).
-      ui_skip_cls_label: "Skip Classify: "
+      ui_skip_cls_label: "Skip Classify"
       ui_skip_cls_help: "Skip note classification: ex, break, ex-break."
-      ui_skip_export_tracked_label: "Skip Export Tracked Video: "
+      ui_skip_export_tracked_label: "Skip Export Tracked Video"
       ui_skip_export_tracked_help: "Skip exporting the video with note tracking overlays."
 
       # ui_enable_reid_label: "Enable ReID: "

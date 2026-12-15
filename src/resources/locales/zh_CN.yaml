@@ -723,19 +723,19 @@ zh_CN:
         - track_result.txt
         - preprocess_result.txt
 
-      ui_song_name_label: "歌曲名称: "
-      ui_video_mode_label: "素材来源: "
+      ui_song_name_label: "歌曲名称"
+      ui_video_mode_label: "素材来源"
       ui_video_mode_source_label: "游戏内录"
       ui_video_mode_camera_label: "相机外录"
-      ui_need_screen_rectification_label: "  画面矫正: "
+      ui_need_screen_rectification_label: "矫正画面"
       ui_need_screen_rectification_help: |
         标准输入画面应满足：镜头正对屏幕、内容居中且铺满全屏。
 
         如果输入视频不满足要求，勾选此项可进行手动画面矫正。
         如果输入视频已满足要求，无需勾选。
 
-      ui_start_sec_label: "起始时间: "
-      ui_trim_end_label: "截止时间: "
+      ui_start_sec_label: "起始时间"
+      ui_trim_end_label: "截止时间"
       ui_start_sec_help: |
         控制输出文件的起始位置
 
@@ -746,14 +746,14 @@ zh_CN:
 
         例: 2.5 → 丢弃原文件前 2.5 秒
 
-      ui_skip_detect_label: "跳过检测: "
+      ui_skip_detect_label: "跳过检测"
       ui_skip_detect_help: |
         跳过逐帧检测视频中的音符，
         直接读取已经存在的检测结果。
          (detect_result.txt)
-      ui_skip_cls_label: "跳过分类: "
+      ui_skip_cls_label: "跳过分类"
       ui_skip_cls_help: "跳过音符分类: ex, break, ex-break。"
-      ui_skip_export_tracked_label: "跳过导出追踪视频: "
+      ui_skip_export_tracked_label: "跳过导出追踪视频"
       ui_skip_export_tracked_help: "跳过导出带有音符追踪信息的视频。"
 
       # ui_enable_reid_label: "启用 ReID: "
