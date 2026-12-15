@@ -27,6 +27,7 @@ from ..widgets import (
     create_split_drop_button,
     widget_utils,
 )
+from ..widgets.majdata_preview import MajdataPreviewPanel
 
 _MAJDATA_PAGE_INSTANCE: MajdataPage | None = None
 
@@ -114,7 +115,14 @@ class MajdataPage(QWidget):
 
     def _setup_ui(self) -> None:
 
-        layout = QVBoxLayout(self)
+        workspace = QHBoxLayout(self)
+        workspace.setContentsMargins(0, 0, 0, 0)
+        workspace.setSpacing(UI_Style.widget_spacing)
+        self.preview = MajdataPreviewPanel(self._media_player)
+        workspace.addWidget(self.preview)
+
+        layout = QVBoxLayout()
+        workspace.addLayout(layout, 1)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 

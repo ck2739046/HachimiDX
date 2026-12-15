@@ -6,9 +6,8 @@ from pathlib import Path
 
 import i18n
 from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QIcon, QWindow
+from PyQt6.QtGui import QIcon
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -47,7 +46,7 @@ from .pages.tools_subpages.merge_charts import MergeChartsPage
 from .pages.tools_subpages.run_ffmpeg import RunFFmpegPage
 from .pages.tools_subpages.simply_align import SimplyAlignPage
 from .ui_style import UI_Style
-from .widgets import GuideCallout, SquareWidget, widget_utils
+from .widgets import GuideCallout
 from .widgets.main_navigation import MainNavigation
 
 # Lite 版跳过导入 auto_rechart_page
@@ -65,56 +64,6 @@ class _CallbackEmitter(QObject):
 
     def emit_callback(self, callback) -> None:
         self.callback_signal.emit(callback)
-
-
-class MajdataPreviewPanel(QWidget):
-    """MajdataX 页面内的 MajdataView 和视频预览。"""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(UI_Style.widget_spacing)
-
-        # 上方：MajdataView
-        self.majdataview_placeholder = SquareWidget()
-        layout.addWidget(self.majdataview_placeholder)
-
-        # 下方：VideoPlayer
-        self.video_placeholder = SquareWidget()
-        layout.addWidget(self.video_placeholder)
-
-    def resizeEvent(self, event):
-        """
-        根据高度动态调整宽度，以保持内部两个子控件为正方形。
-        高度是 qt 自动计算，所以仅调整宽度。
-        计算公式：
-        Height = 2 * Width + Spacing
-        Width = (Height - Spacing) / 2
-        """
-
-        # 计算目标宽度
-        spacing = UI_Style.widget_spacing
-        target_width = (self.height() - spacing) // 2
-        # 设置宽度
-        if target_width > 0 and self.width() != target_width:
-            self.setFixedWidth(target_width)
-
-        super().resizeEvent(event)
-
-    def set_majdata_view_hwnd(self, hwnd: int) -> None:
-
-        layout = self.majdataview_placeholder.layout()
-        # 清理旧容器，避免 restart 后重复嵌入
-        widget_utils.clear_layout(layout)
-        win = QWindow.fromWinId(int(hwnd))
-        container = QWidget.createWindowContainer(win, self)  # parent = self
-        layout.addWidget(container)
-
-    def set_video_widget(self, widget: QWidget) -> None:
-
-        layout = self.video_placeholder.layout()
-        layout.addWidget(widget)
 
 
 class MainWindow(QMainWindow):
@@ -186,8 +135,7 @@ class MainWindow(QMainWindow):
         main_layout.setSpacing(0)
         self._setup_pages(main_layout)
 
-        # Init Video player
-        self._init_video_player()
+        self._bind_video_sync_server()
 
         # 恢复上次窗口尺寸/位置
         self._restore_window_state()
@@ -219,20 +167,12 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.stack)
         main_layout.addWidget(content, 1)
 
-        majdata_workspace = QWidget()
-        majdata_layout = QHBoxLayout(majdata_workspace)
-        majdata_layout.setContentsMargins(0, 0, 0, 0)
-        majdata_layout.setSpacing(spacing)
-        self.majdata_preview = MajdataPreviewPanel()
-        self.majdata_page = MajdataPage(media_player=self._media_player)
-        majdata_layout.addWidget(self.majdata_preview)
-        majdata_layout.addWidget(self.majdata_page, 1)
-
         icons = ElaIconType.IconName
         self._pages_by_key: dict[str, QWidget] = {}
+        self.majdata_page = MajdataPage(media_player=self._media_player)
         self._add_navigation_page(
             i18n.t("app.nav_bar.majdata_label"),
-            majdata_workspace,
+            self.majdata_page,
             PathManage.MAJDATAX_ICON_PATH,
             svg_size=24,
         )
@@ -277,7 +217,7 @@ class MainWindow(QMainWindow):
             i18n.t("app.nav_bar.settings_label"), self.settings_page, icons.Gear, footer=True
         )
         self.nav_bar.navigationNodeClicked.connect(self._on_navigation)
-        self.nav_bar.navigation(majdata_workspace.property("ElaPageKey"), False)
+        self.nav_bar.navigation(self.majdata_page.property("ElaPageKey"), False)
 
     def _add_navigation_page(
         self,
@@ -439,15 +379,7 @@ class MainWindow(QMainWindow):
 
         return ok()
 
-    def _init_video_player(self) -> None:
-
-        video_widget = QVideoWidget()
-        video_widget.setAspectRatioMode(
-            Qt.AspectRatioMode.KeepAspectRatioByExpanding
-        )
-
-        self._media_player.setVideoOutput(video_widget)
-        self.majdata_preview.set_video_widget(video_widget)
+    def _bind_video_sync_server(self) -> None:
 
         # Bind global sync server to this window's media player and UI-thread executor
         try:
@@ -500,7 +432,7 @@ class MainWindow(QMainWindow):
 
     def _on_majdata_ready(self, view_hwnd: int, edit_hwnd: int) -> None:
         try:
-            self.majdata_preview.set_majdata_view_hwnd(int(view_hwnd))
+            self.majdata_page.preview.set_majdata_view_hwnd(int(view_hwnd))
         except Exception as e:
             print(f"--Warning: Failed to embed MajdataView: {e}")
 
