@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import i18n
 from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QIcon
@@ -18,7 +16,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6ElaWidgetTools import ElaIconType, ElaThemeType, eTheme
 
-from src.core.schemas.op_result import OpResult, err, ok
+from src.core.schemas.op_result import OpResult, err, ok, print_op_result
 from src.core.schemas.settings_config import (
     MAIN_APP_H_MAX,
     MAIN_APP_H_MIN,
@@ -73,7 +71,6 @@ class MainWindow(QMainWindow):
         super().__init__()
         self._majdata_session = None
         self._closing: bool = False
-        self._about_nav_key: str = ""
 
         # 安装器 receipt 的一次性模型设置提醒
         self._pending_model_setup_notice = False
@@ -156,40 +153,35 @@ class MainWindow(QMainWindow):
 
     def _setup_pages(self, main_layout: QHBoxLayout) -> None:
         eTheme.setThemeMode(ElaThemeType.ThemeMode.Dark)
-        self.nav_bar = MainNavigation()
-        main_layout.addWidget(self.nav_bar)
-
-        content = QWidget()
-        content_layout = QVBoxLayout(content)
-        spacing = UI_Style.widget_spacing
-        content_layout.setContentsMargins(spacing, spacing, spacing, spacing)
         self.stack = QStackedWidget()
+        nav = self.nav_bar = MainNavigation(self.stack)
+        main_layout.addWidget(nav)
+
+        spacing = UI_Style.widget_spacing
+        content_layout = QVBoxLayout()
+        content_layout.setContentsMargins(spacing, spacing, spacing, spacing)
         content_layout.addWidget(self.stack)
-        main_layout.addWidget(content, 1)
+        main_layout.addLayout(content_layout, 1)
+
+        def log_failure(result: OpResult) -> None:
+            if not result.is_ok:
+                print(print_op_result(result))
 
         icons = ElaIconType.IconName
-        self._pages_by_key: dict[str, QWidget] = {}
         self.majdata_page = MajdataPage(media_player=self._media_player)
-        self._add_navigation_page(
-            i18n.t("app.nav_bar.majdata_label"),
-            self.majdata_page,
-            PathManage.MAJDATAX_ICON_PATH,
-            svg_size=24,
-        )
+        pages = [("majdata", self.majdata_page, PathManage.MAJDATAX_ICON_PATH)]
         self.auto_rechart_page = None
         if not AppInfoManage.is_lite():
             self.auto_rechart_page = AutoRechartPage()
-            self._add_navigation_page(
-                i18n.t("app.nav_bar.auto_rechart_label"),
-                self.auto_rechart_page,
-                icons.WandMagicSparkles,
+            pages.append(
+                ("auto_rechart", self.auto_rechart_page, icons.WandMagicSparkles)
             )
-        self._add_navigation_page(
-            i18n.t("app.nav_bar.tasks_label"), TasksPage(), icons.ListCheck
-        )
+        pages.append(("tasks", TasksPage(), icons.ListCheck))
+        for name, page, icon in pages:
+            title = i18n.t(f"app.nav_bar.{name}_label")
+            log_failure(nav.add_page(title, page, icon))
 
-        self.nav_bar.add_separator()
-
+        log_failure(nav.add_separator())
         arcade_timing_page = ArcadeTimingPage()
         self.simply_align_page = SimplyAlignPage()
         measure_bpm_page = MeasureBpmPage()
@@ -201,52 +193,32 @@ class MainWindow(QMainWindow):
             ("merge_charts", MergeChartsPage(), icons.CodeMerge),
         )
         for name, page, icon in tool_pages:
-            self._add_navigation_page(i18n.t(f"app.sub_nav_bar.{name}_label"), page, icon)
+            title = i18n.t(f"app.sub_nav_bar.{name}_label")
+            log_failure(nav.add_page(title, page, icon))
         arcade_timing_page.request_simply_align.connect(self._on_request_simply_align)
         if self.auto_rechart_page is not None:
             measure_bpm_page.request_send_to_auto_rechart.connect(
                 self._on_send_to_auto_rechart
             )
 
-        # 关于按钮在底栏设置上方：只弹窗，不切换页面。
-        self._about_nav_key = self.nav_bar.add_footer_action(
-            i18n.t("app.about.window_title"), icons.CircleExclamation
+        about = i18n.t("app.about.window_title")
+        log_failure(
+            nav.add_footer_action(
+                about, icons.CircleExclamation, lambda: show_about_dialog(self)
+            )
         )
         self.settings_page = SettingsPage()
-        self._add_navigation_page(
-            i18n.t("app.nav_bar.settings_label"), self.settings_page, icons.Gear, footer=True
-        )
-        self.nav_bar.navigationNodeClicked.connect(self._on_navigation)
-        self.nav_bar.navigation(self.majdata_page.property("ElaPageKey"), False)
-
-    def _add_navigation_page(
-        self,
-        title: str,
-        page: QWidget,
-        icon: ElaIconType.IconName | Path,
-        *,
-        footer: bool = False,
-        svg_size: int | None = None,
-    ) -> None:
-        self.nav_bar.add_page(title, page, icon, footer=footer, svg_size=svg_size)
-        self._pages_by_key[page.property("ElaPageKey")] = page
-        self.stack.addWidget(page)
-
-    def _on_navigation(self, _node_type, key: str, _is_route_back: bool) -> None:
-        if self._about_nav_key and key == self._about_nav_key:
-            show_about_dialog(self)
-            return
-        page = self._pages_by_key.get(key)
-        if page is not None:
-            self.stack.setCurrentWidget(page)
+        settings = i18n.t("app.nav_bar.settings_label")
+        log_failure(nav.add_page(settings, self.settings_page, icons.Gear, footer=True))
+        nav.navigate_to(self.majdata_page)
 
     def _on_request_simply_align(self, reference_path: str, target_path: str) -> None:
         self.simply_align_page.set_files_and_auto_run(reference_path, target_path)
-        self.nav_bar.navigation(self.simply_align_page.property("ElaPageKey"), False)
+        self.nav_bar.navigate_to(self.simply_align_page)
 
     def _on_send_to_auto_rechart(self, bpm_config_path: str) -> None:
         if self.auto_rechart_page.set_measure_bpm_result(bpm_config_path):
-            self.nav_bar.navigation(self.auto_rechart_page.property("ElaPageKey"), False)
+            self.nav_bar.navigate_to(self.auto_rechart_page)
 
     def _prepare_model_setup_notice(self) -> None:
         """取走本次 receipt 的模型设置提醒，并在首次显示前切到设置页。"""
@@ -256,7 +228,7 @@ class MainWindow(QMainWindow):
         if not self._pending_model_setup_notice or AppInfoManage.is_lite():
             self._pending_model_setup_notice = False
             return
-        self.nav_bar.navigation(self.settings_page.property("ElaPageKey"), False)
+        self.nav_bar.navigate_to(self.settings_page)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

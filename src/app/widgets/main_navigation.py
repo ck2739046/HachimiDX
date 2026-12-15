@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QModelIndex, QPoint, QRectF, Qt
@@ -7,6 +8,7 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QListView,
+    QStackedWidget,
     QStyledItemDelegate,
     QStyleOptionViewItem,
     QTreeView,
@@ -21,6 +23,8 @@ from PyQt6ElaWidgetTools import (
     eApp,
     eTheme,
 )
+
+from src.core.schemas.op_result import OpResult, err, ok
 
 from ..ui_style import UI_Style
 
@@ -55,13 +59,13 @@ class _CenteredFooterDelegate(_ScaledNavigationDelegate):
 
     def __init__(self, view: QListView) -> None:
         super().__init__(view)
-        self.icons: list[ElaIconType.IconName] = []
+        self.items: list[tuple[str, ElaIconType.IconName]] = []
 
     def paint(self, painter, option, index) -> None:
         super().paint(painter, option, index)
-        if index.row() >= len(self.icons):
+        if index.row() >= len(self.items):
             return
-        icon = self.icons[index.row()]
+        _, icon = self.items[index.row()]
         if icon == ElaIconType.IconName.None_:
             return
 
@@ -88,8 +92,12 @@ class _CenteredFooterDelegate(_ScaledNavigationDelegate):
 class MainNavigation(ElaNavigationBar):
     """固定为图标模式，保留 Ela 自己的页面选择和指示条动画。"""
 
-    def __init__(self) -> None:
+    def __init__(self, stack: QStackedWidget) -> None:
         super().__init__()
+        self._stack = stack
+        self._targets: dict[str, QWidget | Callable[[], None]] = {}
+        self.navigationNodeClicked.connect(self._on_navigation)
+
         colors = UI_Style.COLORS
         self.setIsTransparent(True)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -123,7 +131,6 @@ class MainNavigation(ElaNavigationBar):
         # 底栏挂了一个提示，因此这里按当前悬停的行切换文字。
         self._footer_viewport = self._footer.viewport()
         self._footer_viewport.setMouseTracking(True)
-        self._footer_tooltips: list[str] = []
         self._footer_tooltip = ElaToolTip(self._footer_viewport)
         self._footer_viewport.installEventFilter(self)
 
@@ -140,50 +147,67 @@ class MainNavigation(ElaNavigationBar):
         icon: ElaIconType.IconName | Path,
         *,
         footer: bool = False,
-        svg_size: int | None = None,
-    ) -> None:
+    ) -> OpResult:
         native_icon = ElaIconType.IconName.None_ if isinstance(icon, Path) else icon
         if footer:
-            self.addFooterNode(title, page, 0)
-            self._footer_delegate.icons.append(native_icon)
-            self._footer_tooltips.append(title)
-            self._sync_footer_height()
+            result, key = self.addFooterNode(title, page, 0)
         else:
-            self.addPageNode(title, page, native_icon)
+            result = self.addPageNode(title, page, native_icon)
+            key = page.property("ElaPageKey")
+        if result != ElaNavigationType.NodeResult.Success or not key:
+            return err(f"Failed to add navigation page: {title}", error_raw=result)
 
+        self._targets[key] = page
+        self._stack.addWidget(page)
+        if footer:
+            self._append_footer_item(title, native_icon)
         if isinstance(icon, Path):
-            # Ela 节点仅接受字体图标。让 SVG 随行滚动，鼠标交互交给原生视图。
-            view = self._footer if footer else self._tree
-            model = view.model()
-            layer = QWidget()
-            layer.setStyleSheet("background: transparent;")
-            layer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-            layout = QHBoxLayout(layer)
-            layout.setContentsMargins(0, 0, 0, 0)
-            svg = QSvgWidget(str(icon))
-            icon_size = round(24 * _NAV_SCALE) if svg_size is None else svg_size
-            svg.setFixedSize(icon_size, icon_size)
-            layout.addWidget(svg, 0, Qt.AlignmentFlag.AlignCenter)
-            view.setIndexWidget(model.index(model.rowCount() - 1, 0), layer)
-            layer.setAutoFillBackground(False)
+            self._set_svg_icon(self._footer if footer else self._tree, icon)
+        return ok()
 
-    def add_footer_action(self, title: str, icon: ElaIconType.IconName) -> str:
-        """在底栏添加只触发动作、不切换页面的条目，返回节点 key。"""
+    def add_footer_action(
+        self, title: str, icon: ElaIconType.IconName, callback: Callable[[], None]
+    ) -> OpResult:
+        """底栏动作只调用回调，不改变当前页面。"""
         result, key = self.addFooterNode(title, 0)
-        if result != ElaNavigationType.NodeResult.Success:
-            print(f"--Warning: failed to add footer node {title!r}: {result}")
-            return ""
-        self._footer_delegate.icons.append(icon)
-        self._footer_tooltips.append(title)
-        self._sync_footer_height()
-        return key
+        if result != ElaNavigationType.NodeResult.Success or not key:
+            return err(f"Failed to add navigation action: {title}", error_raw=result)
+        self._targets[key] = callback
+        self._append_footer_item(title, icon)
+        return ok()
 
-    def _sync_footer_height(self) -> None:
-        row_count = self._footer.model().rowCount()
-        if row_count <= 0:
-            self._footer.setFixedHeight(0)
-            return
-        self._footer.setFixedHeight(self._footer.sizeHintForRow(0) * row_count)
+    def navigate_to(self, page: QWidget) -> None:
+        key = page.property("ElaPageKey")
+        if key and self._targets.get(key) is page:
+            self.navigation(key, False)
+
+    def _on_navigation(self, _node_type, key: str, _is_route_back: bool) -> None:
+        target = self._targets.get(key)
+        if isinstance(target, QWidget):
+            self._stack.setCurrentWidget(target)
+        elif target is not None:
+            target()
+
+    def _append_footer_item(self, title: str, icon: ElaIconType.IconName) -> None:
+        self._footer_delegate.items.append((title, icon))
+        self._footer.setFixedHeight(
+            self._footer.sizeHintForRow(0) * self._footer.model().rowCount()
+        )
+
+    @staticmethod
+    def _set_svg_icon(view: QTreeView | QListView, icon: Path) -> None:
+        # Ela 节点仅接受字体图标。让 SVG 随行滚动，鼠标交互交给原生视图。
+        model = view.model()
+        layer = QWidget()
+        layer.setStyleSheet("background: transparent;")
+        layer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        layout = QHBoxLayout(layer)
+        layout.setContentsMargins(0, 0, 0, 0)
+        svg = QSvgWidget(str(icon))
+        svg.setFixedSize(24, 24)
+        layout.addWidget(svg, 0, Qt.AlignmentFlag.AlignCenter)
+        view.setIndexWidget(model.index(model.rowCount() - 1, 0), layer)
+        layer.setAutoFillBackground(False)
 
     def eventFilter(self, watched, event) -> bool:
         if event.type() == QEvent.Type.Enter:
@@ -201,19 +225,21 @@ class MainNavigation(ElaNavigationBar):
 
     def _update_footer_tooltip(self, pos: QPoint) -> None:
         index = self._footer.indexAt(pos)
-        if not index.isValid() or index.row() >= len(self._footer_tooltips):
+        if not index.isValid() or index.row() >= len(self._footer_delegate.items):
             return
-        tooltip = self._footer_tooltips[index.row()]
+        tooltip, _ = self._footer_delegate.items[index.row()]
         if self._footer_tooltip.getToolTip() == tooltip:
             return
         self._footer_tooltip.setToolTip(tooltip)
         self._footer_tooltip.adjustSize()
 
-    def add_separator(self) -> None:
+    def add_separator(self) -> OpResult:
         # Ela 0.14.1 在 Compact 模式隐藏分类行，复用这一行的原生高度放分隔线。
         view = self._tree
         row = view.model().rowCount()
-        self.addCategoryNode("")
+        result, _ = self.addCategoryNode("")
+        if result != ElaNavigationType.NodeResult.Success:
+            return err("Failed to add navigation separator", error_raw=result)
         view.setRowHidden(row, QModelIndex(), False)
         separator = QWidget()
         separator.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -226,3 +252,4 @@ class MainNavigation(ElaNavigationBar):
         line.setStyleSheet(f"color: {UI_Style.COLORS['light_grey']};")
         layout.addWidget(line, 0, Qt.AlignmentFlag.AlignCenter)
         view.setIndexWidget(view.model().index(row, 0), separator)
+        return ok()
