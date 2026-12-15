@@ -11,7 +11,7 @@ from ..ui_style import UI_Style
 class SquareWidget(QWidget):
     """
     正方形 Widget
-    实际尺寸控制由父容器 LeftPanel 通过 resizeEvent 动态计算宽度来实现
+    宽度由 MajdataPreviewPanel 根据可用高度计算
     """
 
     def __init__(self, parent=None):

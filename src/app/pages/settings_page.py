@@ -29,7 +29,6 @@ from ..ui_style import UI_Style
 from ..widgets import (
     SegmentOption,
     create_check_box,
-    create_clickable_label,
     create_combo_box,
     create_divider,
     create_help_icon,
@@ -40,7 +39,6 @@ from ..widgets import (
     create_stated_button,
     create_status_pill,
 )
-from .about_dialog import show_about_dialog
 from .base_output_page import BaseOutputPage
 from .settings_page_sub_model_infer import (
     InferenceDeviceItem,
@@ -499,22 +497,11 @@ class SettingsPage(BaseOutputPage):
         action_layout.setContentsMargins(0, 0, 0, 0)
         action_layout.setSpacing(8)
 
-        about_label = create_clickable_label(
-            label_text=i18n.t(f"{I18N_Prefix}.ui_about_label"),
-            tooltip_text=i18n.t(f"{I18N_Prefix}.ui_about_tooltip"),
-            on_click=lambda: show_about_dialog(self.window()),
-            label_color=UI_Style.COLORS["text_secondary"],
-            label_font_size=12,
-            underline=True,
-        )
-
         self.reset_button = create_outline_button(
             i18n.t(f"{I18N_Prefix}.ui_reset_button"),
         )
 
         action_layout.addStretch(1)
-        action_layout.addWidget(about_label)
-        action_layout.addSpacing(16)
         action_layout.addWidget(self.reset_button)
 
         self.content_layout.addStretch(1)

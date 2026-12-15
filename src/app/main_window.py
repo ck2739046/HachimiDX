@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import i18n
-from PyQt6.QtCore import QObject, QPoint, QSize, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QPoint, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QIcon, QWindow
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
@@ -15,6 +17,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from PyQt6ElaWidgetTools import ElaIconType, ElaThemeType, eTheme
 
 from src.core.schemas.op_result import OpResult, err, ok
 from src.core.schemas.settings_config import (
@@ -34,12 +37,18 @@ from src.services import (
     check_update,
 )
 
+from .pages.about_dialog import show_about_dialog
 from .pages.majdata_page import MajdataPage
 from .pages.settings_page import SettingsPage
 from .pages.tasks_page import TasksPage
-from .pages.tools_page import ToolsPage
+from .pages.tools_subpages.arcade_timing import ArcadeTimingPage
+from .pages.tools_subpages.measure_bpm import MeasureBpmPage
+from .pages.tools_subpages.merge_charts import MergeChartsPage
+from .pages.tools_subpages.run_ffmpeg import RunFFmpegPage
+from .pages.tools_subpages.simply_align import SimplyAlignPage
 from .ui_style import UI_Style
-from .widgets import GuideCallout, SegmentedNavBar, SquareWidget, widget_utils
+from .widgets import GuideCallout, SquareWidget, widget_utils
+from .widgets.main_navigation import MainNavigation
 
 # Lite 版跳过导入 auto_rechart_page
 if not AppInfoManage.is_lite():
@@ -58,21 +67,11 @@ class _CallbackEmitter(QObject):
         self.callback_signal.emit(callback)
 
 
-class LeftPanel(QWidget):
-    """
-    左侧面板 - 包含两个正方形占位符
-    """
-
-    _default_size = None  # 频繁调用，所以缓存
+class MajdataPreviewPanel(QWidget):
+    """MajdataX 页面内的 MajdataView 和视频预览。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.majdataview_placeholder = None
-        self.video_placeholder = None
-        self.setup_ui()
-
-    def setup_ui(self):
-
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(UI_Style.widget_spacing)
@@ -84,25 +83,6 @@ class LeftPanel(QWidget):
         # 下方：VideoPlayer
         self.video_placeholder = SquareWidget()
         layout.addWidget(self.video_placeholder)
-
-    def sizeHint(self):
-
-        if self._default_size is None:
-            result_w = SettingsManage.get(S_Defs.main_app_w_default.key)
-            result_h = SettingsManage.get(S_Defs.main_app_h_default.key)
-            if result_w.is_ok and result_h.is_ok:
-                self._default_size = QSize(result_w.value, result_h.value)
-            else:
-                print(
-                    "--Warning: MainWindow.sizeHint: "
-                    + i18n.t(
-                        "general.error_SettingsManage_get_failed",
-                        keyy=f"{S_Defs.main_app_w_default.key} / {S_Defs.main_app_h_default.key}",
-                    )
-                )
-                self._default_size = super().sizeHint()  # 默认行为
-
-        return QSize(self._default_size)
 
     def resizeEvent(self, event):
         """
@@ -137,107 +117,14 @@ class LeftPanel(QWidget):
         layout.addWidget(widget)
 
 
-class RightPanel(QWidget):
-    """
-    右侧面板 - 包含主导航栏和主内容区
-    """
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.majdata_page = None  # 保存引用，后续要嵌入程序
-        self.settings_page = None
-        self.settings_index = -1
-        self.setup_ui()
-
-    def setup_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-
-        # 1. 主导航栏
-        nav_items = [
-            i18n.t("app.nav_bar.majdata_label"),
-            i18n.t("app.nav_bar.tools_label"),
-            i18n.t("app.nav_bar.tasks_label"),
-            i18n.t("app.nav_bar.settings_label"),
-        ]
-        if not AppInfoManage.is_lite():
-            nav_items.insert(1, i18n.t("app.nav_bar.auto_rechart_label"))
-        # nav_tooltips = [
-        #     i18n.t("app.nav_bar.majdata_desc"),
-        #     i18n.t("app.nav_bar.auto_rechart_desc"),
-        #     i18n.t("app.nav_bar.tools_desc"),
-        #     i18n.t("app.nav_bar.tasks_desc"),
-        #     i18n.t("app.nav_bar.settings_desc"),
-        # ]
-        self.nav_bar = SegmentedNavBar(
-            nav_items,
-            height=UI_Style.main_navbar_height,
-            # tooltip_texts=nav_tooltips,
-        )
-
-        layout.addWidget(self.nav_bar)
-
-        # 2. 主内容 Stack
-        self.stack = QStackedWidget()
-        layout.addWidget(self.stack)
-
-        # 添加页面
-        # 0: Majdata
-        self.majdata_page = MajdataPage()
-        self.stack.addWidget(self.majdata_page)
-        # 1: Auto Rechart (Lite 版无此页)
-        self.auto_rechart_page = None
-        if not AppInfoManage.is_lite():
-            self.auto_rechart_page = AutoRechartPage()
-            self.stack.addWidget(self.auto_rechart_page)
-        # 2: Tools
-        self.tools_page = ToolsPage()
-        self.stack.addWidget(self.tools_page)
-        # 3: Tasks
-        self.stack.addWidget(TasksPage())
-        # 4: Settings（保存引用：启动时可能需要自动切到这里）
-        self.settings_page = SettingsPage()
-        self.settings_index = self.stack.addWidget(self.settings_page)
-
-        # 连接信号：Measure Bpm → Auto Rechart 一键填入
-        if not AppInfoManage.is_lite():
-            self.tools_page.request_send_to_auto_rechart.connect(
-                self._on_send_to_auto_rechart
-            )
-
-        # 连接信号
-        self.nav_bar.currentChanged.connect(self.stack.setCurrentIndex)
-
-    def show_settings_page(self) -> None:
-        """切到「应用设置」页（索引随 Lite / full 自动变化）。"""
-        self.nav_bar.setCurrentIndex(self.settings_index)
-
-    def _on_send_to_auto_rechart(self, bpm_config_path: str) -> None:
-        """处理 Measure Bpm 的一键填入请求：填入 Auto Rechart 并跳转。"""
-        if self.auto_rechart_page is None:
-            return
-        success = self.auto_rechart_page.set_measure_bpm_result(bpm_config_path)
-        if success:
-            self.nav_bar.setCurrentIndex(1)  # 切到 Auto Rechart
-
-    def set_majdata_edit_hwnd(self, hwnd: int) -> None:
-        self.majdata_page.set_edit_hwnd(int(hwnd))
-
-    def set_majdata_page_video_player(self, media_player) -> None:
-        self.majdata_page._media_player = media_player
-
-
 class MainWindow(QMainWindow):
-    """
-    主窗口
-    布局：左侧两个正方形 | 右侧功能区
-    """
+    """主窗口由左侧主导航和右侧页面区组成。"""
 
     def __init__(self):
         super().__init__()
         self._majdata_session = None
         self._closing: bool = False
+        self._about_nav_key: str = ""
 
         # 安装器 receipt 的一次性模型设置提醒
         self._pending_model_setup_notice = False
@@ -252,8 +139,7 @@ class MainWindow(QMainWindow):
         )
 
         # Video player
-        self._media_player: QMediaPlayer | None = None
-        self._video_widget: QVideoWidget | None = None
+        self._media_player = QMediaPlayer(self)
 
         # Cross-thread callback executor (for sync server)
         self._callback_emitter = _CallbackEmitter()
@@ -294,23 +180,11 @@ class MainWindow(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
 
-        # 主布局：水平分为左右两部分
+        # 主导航贴左，页边距由内容区保留。
         main_layout = QHBoxLayout(central_widget)
-        main_layout.setContentsMargins(
-            UI_Style.widget_spacing,
-            UI_Style.widget_spacing,
-            UI_Style.widget_spacing,
-            UI_Style.widget_spacing,
-        )
-        main_layout.setSpacing(UI_Style.widget_spacing)
-
-        # 左侧面板
-        self.left_panel = LeftPanel()
-        main_layout.addWidget(self.left_panel)
-
-        # 右侧面板
-        self.right_panel = RightPanel()
-        main_layout.addWidget(self.right_panel)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+        self._setup_pages(main_layout)
 
         # Init Video player
         self._init_video_player()
@@ -327,12 +201,112 @@ class MainWindow(QMainWindow):
         #     print(f"--Warning: MajdataSession.start failed: {result.error_msg}")
 
         # Majdata 页面的 restart maj 请求
-        self.right_panel.majdata_page.restart_requested.connect(
-            self._majdata_session.restart
-        )
+        self.majdata_page.restart_requested.connect(self._majdata_session.restart)
 
         # 检查更新 (延迟1s)
         QTimer.singleShot(1000, check_update)
+
+    def _setup_pages(self, main_layout: QHBoxLayout) -> None:
+        eTheme.setThemeMode(ElaThemeType.ThemeMode.Dark)
+        self.nav_bar = MainNavigation()
+        main_layout.addWidget(self.nav_bar)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        spacing = UI_Style.widget_spacing
+        content_layout.setContentsMargins(spacing, spacing, spacing, spacing)
+        self.stack = QStackedWidget()
+        content_layout.addWidget(self.stack)
+        main_layout.addWidget(content, 1)
+
+        majdata_workspace = QWidget()
+        majdata_layout = QHBoxLayout(majdata_workspace)
+        majdata_layout.setContentsMargins(0, 0, 0, 0)
+        majdata_layout.setSpacing(spacing)
+        self.majdata_preview = MajdataPreviewPanel()
+        self.majdata_page = MajdataPage(media_player=self._media_player)
+        majdata_layout.addWidget(self.majdata_preview)
+        majdata_layout.addWidget(self.majdata_page, 1)
+
+        icons = ElaIconType.IconName
+        self._pages_by_key: dict[str, QWidget] = {}
+        self._add_navigation_page(
+            i18n.t("app.nav_bar.majdata_label"),
+            majdata_workspace,
+            PathManage.MAJDATAX_ICON_PATH,
+            svg_size=24,
+        )
+        self.auto_rechart_page = None
+        if not AppInfoManage.is_lite():
+            self.auto_rechart_page = AutoRechartPage()
+            self._add_navigation_page(
+                i18n.t("app.nav_bar.auto_rechart_label"),
+                self.auto_rechart_page,
+                icons.WandMagicSparkles,
+            )
+        self._add_navigation_page(
+            i18n.t("app.nav_bar.tasks_label"), TasksPage(), icons.ListCheck
+        )
+
+        self.nav_bar.add_separator()
+
+        arcade_timing_page = ArcadeTimingPage()
+        self.simply_align_page = SimplyAlignPage()
+        measure_bpm_page = MeasureBpmPage()
+        tool_pages = (
+            ("arcade_timing", arcade_timing_page, icons.Stopwatch),
+            ("simply_align", self.simply_align_page, icons.Waveform),
+            ("run_ffmpeg", RunFFmpegPage(), icons.Film),
+            ("measure_bpm", measure_bpm_page, icons.Music),
+            ("merge_charts", MergeChartsPage(), icons.CodeMerge),
+        )
+        for name, page, icon in tool_pages:
+            self._add_navigation_page(i18n.t(f"app.sub_nav_bar.{name}_label"), page, icon)
+        arcade_timing_page.request_simply_align.connect(self._on_request_simply_align)
+        if self.auto_rechart_page is not None:
+            measure_bpm_page.request_send_to_auto_rechart.connect(
+                self._on_send_to_auto_rechart
+            )
+
+        # 关于按钮在底栏设置上方：只弹窗，不切换页面。
+        self._about_nav_key = self.nav_bar.add_footer_action(
+            i18n.t("app.about.window_title"), icons.CircleExclamation
+        )
+        self.settings_page = SettingsPage()
+        self._add_navigation_page(
+            i18n.t("app.nav_bar.settings_label"), self.settings_page, icons.Gear, footer=True
+        )
+        self.nav_bar.navigationNodeClicked.connect(self._on_navigation)
+        self.nav_bar.navigation(majdata_workspace.property("ElaPageKey"), False)
+
+    def _add_navigation_page(
+        self,
+        title: str,
+        page: QWidget,
+        icon: ElaIconType.IconName | Path,
+        *,
+        footer: bool = False,
+        svg_size: int | None = None,
+    ) -> None:
+        self.nav_bar.add_page(title, page, icon, footer=footer, svg_size=svg_size)
+        self._pages_by_key[page.property("ElaPageKey")] = page
+        self.stack.addWidget(page)
+
+    def _on_navigation(self, _node_type, key: str, _is_route_back: bool) -> None:
+        if self._about_nav_key and key == self._about_nav_key:
+            show_about_dialog(self)
+            return
+        page = self._pages_by_key.get(key)
+        if page is not None:
+            self.stack.setCurrentWidget(page)
+
+    def _on_request_simply_align(self, reference_path: str, target_path: str) -> None:
+        self.simply_align_page.set_files_and_auto_run(reference_path, target_path)
+        self.nav_bar.navigation(self.simply_align_page.property("ElaPageKey"), False)
+
+    def _on_send_to_auto_rechart(self, bpm_config_path: str) -> None:
+        if self.auto_rechart_page.set_measure_bpm_result(bpm_config_path):
+            self.nav_bar.navigation(self.auto_rechart_page.property("ElaPageKey"), False)
 
     def _prepare_model_setup_notice(self) -> None:
         """取走本次 receipt 的模型设置提醒，并在首次显示前切到设置页。"""
@@ -342,7 +316,7 @@ class MainWindow(QMainWindow):
         if not self._pending_model_setup_notice or AppInfoManage.is_lite():
             self._pending_model_setup_notice = False
             return
-        self.right_panel.show_settings_page()
+        self.nav_bar.navigation(self.settings_page.property("ElaPageKey"), False)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -356,13 +330,8 @@ class MainWindow(QMainWindow):
             return
         self._pending_model_setup_notice = False
 
-        page = self.right_panel.settings_page
-        if page is None:
-            return
-        target = page.check_model_button
-        # 用 stack（导航栏下方的内容区）作为父控件：既能避开左栏原生窗口，
-        # 也不会盖住顶部导航栏。
-        content_area = self.right_panel.stack
+        target = self.settings_page.check_model_button
+        content_area = self.stack
         if target is None or not target.isVisibleTo(content_area):
             print("--Warning: model setup notice target is not visible.")
             return
@@ -370,9 +339,7 @@ class MainWindow(QMainWindow):
         callout = GuideCallout(content_area)
         self._install_callout = callout
         callout.closed.connect(self._on_model_setup_callout_closed)
-        self.right_panel.nav_bar.currentChanged.connect(
-            self._dismiss_model_setup_callout
-        )
+        self.stack.currentChanged.connect(self._dismiss_model_setup_callout)
         target.clicked.connect(self._dismiss_model_setup_callout)
 
         shown = callout.show_for(
@@ -474,16 +441,13 @@ class MainWindow(QMainWindow):
 
     def _init_video_player(self) -> None:
 
-        self._video_widget = QVideoWidget()
-        self._video_widget.setAspectRatioMode(
+        video_widget = QVideoWidget()
+        video_widget.setAspectRatioMode(
             Qt.AspectRatioMode.KeepAspectRatioByExpanding
         )
 
-        self._media_player = QMediaPlayer()
-        self._media_player.setVideoOutput(self._video_widget)
-
-        self.left_panel.set_video_widget(self._video_widget)
-        self.right_panel.set_majdata_page_video_player(self._media_player)
+        self._media_player.setVideoOutput(video_widget)
+        self.majdata_preview.set_video_widget(video_widget)
 
         # Bind global sync server to this window's media player and UI-thread executor
         try:
@@ -520,9 +484,8 @@ class MainWindow(QMainWindow):
         self._save_window_state()
 
         # Reset video player
-        if self._media_player is not None:
-            self._media_player.stop()
-            self._media_player.setSource(QUrl())
+        self._media_player.stop()
+        self._media_player.setSource(QUrl())
 
         try:
             # 开始退出 majdata，后通过信号得知退出完成
@@ -537,11 +500,11 @@ class MainWindow(QMainWindow):
 
     def _on_majdata_ready(self, view_hwnd: int, edit_hwnd: int) -> None:
         try:
-            self.left_panel.set_majdata_view_hwnd(int(view_hwnd))
+            self.majdata_preview.set_majdata_view_hwnd(int(view_hwnd))
         except Exception as e:
             print(f"--Warning: Failed to embed MajdataView: {e}")
 
         try:
-            self.right_panel.set_majdata_edit_hwnd(int(edit_hwnd))
+            self.majdata_page.set_edit_hwnd(int(edit_hwnd))
         except Exception as e:
             print(f"--Warning: Failed to embed MajdataEdit: {e}")

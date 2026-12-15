@@ -862,9 +862,6 @@ en_US:
     # ---- settings page ----
 
     settings_page:
-      ui_about_label: "About…"
-      ui_about_tooltip: "Click to open \"About\""
-
       ui_model_section_title: "Model Inference"
       ui_model_backend_label: "Model backend"
       ui_inference_device_label: "Inference device"
