@@ -47,6 +47,7 @@ from .slider import create_slider
 from .split_drop_button import SplitDropButton, create_split_drop_button
 from .square_widget import SquareWidget
 from .status_pill import StatusPill, create_status_pill
+from .toggle import ToggleSwitch, create_toggle_switch
 
 __all__ = [
     "GuideCallout",
@@ -70,6 +71,7 @@ __all__ = [
     "StyledComboBox",
     "StyledLineEdit",
     "ToolTipComboBox",
+    "ToggleSwitch",
     "create_button",
     "create_check_box",
     "create_clickable_label",
@@ -90,6 +92,7 @@ __all__ = [
     "create_split_drop_line_edit",
     "create_stated_button",
     "create_status_pill",
+    "create_toggle_switch",
     "create_vertical_divider",
     "widget_utils",
 ]
