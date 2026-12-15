@@ -43,6 +43,7 @@ class PathManage:
     VERSION_JSON_PATH: Path = ROOT_DIR / "src" / "version.json"
 
     APP_ICON_PATH: Path = RESOURCES_DIR / "icon.ico"
+    MAJDATAX_ICON_PATH: Path = RESOURCES_DIR / "icons" / "majdatax.svg"
     CLICK_TEMPLATE_PATH: Path = RESOURCES_DIR / "click_template.wav"
     # https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4
     TEST_H264_PATH: Path = RESOURCES_DIR / "test_h264.mp4"

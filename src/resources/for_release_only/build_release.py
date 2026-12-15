@@ -109,6 +109,7 @@ def copy_app_resources(release_dir: Path) -> None:
     copy_to_release(release_dir, PathManage.RESOURCES_DIR / "doc")
     # icon
     copy_to_release(release_dir, PathManage.APP_ICON_PATH)
+    copy_to_release(release_dir, PathManage.MAJDATAX_ICON_PATH)
     # click template
     copy_to_release(release_dir, PathManage.CLICK_TEMPLATE_PATH)
     # test videos
