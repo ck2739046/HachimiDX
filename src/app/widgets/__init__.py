@@ -31,7 +31,6 @@ from .label import create_label
 from .line_edit import StyledLineEdit, create_line_edit
 from .line_edit_dropdown import SplitDropLineEdit, create_split_drop_line_edit
 from .media_input_probe_widget import MediaInputProbeWidget
-from .nav_bar import SegmentedNavBar
 from .output_log import OutputLogWidget
 from .overlay_widget import OverlayWidget
 from .param_columns import ParamColumns
@@ -60,7 +59,6 @@ __all__ = [
     "RangeVisualizer",
     "ScrollableImageLabel",
     "SegmentOption",
-    "SegmentedNavBar",
     "SegmentedRadioGroup",
     "SplitDropButton",
     "SplitDropLineEdit",

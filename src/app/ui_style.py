@@ -39,5 +39,3 @@ class UI_Style:
     row_spacing = 12
 
     output_log_widget_height = 320
-    main_navbar_height = 50
-    sub_navbar_height = 35
