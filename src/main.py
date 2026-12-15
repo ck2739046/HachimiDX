@@ -107,6 +107,7 @@ def main() -> int:
     try:
         from PyQt6.QtCore import QSharedMemory
         from PyQt6.QtWidgets import QApplication
+        from PyQt6ElaWidgetTools import eApp
     except ModuleNotFoundError:
         prompt_missing_dependencies()
         return 0
@@ -147,6 +148,7 @@ def main() -> int:
 
     # 创建应用
     app = QApplication(sys.argv)
+    eApp.init()  # 注册 Ela 导航按钮使用的图标字体
     app.aboutToQuit.connect(AllServices.shutdown_all)
     app._single_instance_lock = shared_memory  # 保持引用
 

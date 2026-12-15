@@ -58,7 +58,9 @@ MODEL_BACKEND_DISPLAY_NAMES = {
 
 # 两个版本共用的基础依赖
 GENERAL_DEPENDENCIES = [
-    "PyQt6==6.12.1",
+    "PyQt6==6.7.1",
+    "PyQt6-Qt6==6.7.3",
+    "PyQt6-ElaWidgetTools==0.14.1",
     "pywin32==312",
     "librosa==0.11.0",
     "pydantic==2.14.4",
