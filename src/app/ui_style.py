@@ -10,6 +10,8 @@ class UI_Style:
     # 配色方案
     COLORS: ClassVar[dict[str, str]] = {
         "bg": "#303030",
+        "nav_bg": "#222833",
+        "nav_selected": "#2463CC",
         "text_primary": "#E8E8E8",
         "text_secondary": "#8D99AE",
         "light_grey": "#707070",
