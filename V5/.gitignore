@@ -7,6 +7,10 @@
 
 python/
 python311/
-python*.7z
-
+data/
+test/
 v5_docs/
+
+src/assets/
+
+src/for_release_only/
