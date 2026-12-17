@@ -1,11 +1,12 @@
+import logging
 import subprocess
 import sys
-import traceback
 from datetime import datetime
 from pathlib import Path
 
 from shared.layout import Layout
 from shared.op_result import err
+
 from .cli.color import red
 from .cli.menu import Console
 from .workflow import run
@@ -19,7 +20,9 @@ def launch(layout, ui):
     try:
         subprocess.Popen([str(exe)], cwd=layout.root)
     except OSError as exc:
-        ui.notify("launch_failed", path=exe, failure=err("Launch failed", error_raw=exc))
+        ui.notify(
+            "launch_failed", path=exe, failure=err("Launch failed", error_raw=exc)
+        )
         return 0
     return LAUNCHED
 
@@ -57,8 +60,7 @@ def main(args):
     except Exception as exc:
         failure = err("Installer error", code="unexpected", error_raw=exc)
         ui.diagnostic(failure)
-        traceback.print_exc()
-        print(ui.tr("log", path=log))
+        logging.getLogger(__name__).exception(ui.tr("log", path=log))
         status = 1
     finally:
         try:

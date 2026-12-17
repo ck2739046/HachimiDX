@@ -19,7 +19,6 @@ TEXT = {
     "launch_failed": "无法启动 {path}。",
     "launching": "正在启动 HachimiDX…",
     "edition": "HachimiDX {version} · {edition}",
-
     "detecting": "正在检测推理后端和显卡…",
     "summary": "推理后端检测结果",
     "backend": "请选择要安装的推理后端",
@@ -36,7 +35,6 @@ TEXT = {
     "low_d3d": "需要 Direct3D 12 功能级别 12_0。",
     "no_compute": "没有可用的 Vulkan 计算队列。",
     "probe_failed": "{api} 探测失败。",
-
     "upgrade": "正在为 {path} 升级 pip 和 wheel…",
     "upgrade_warning": "升级 pip 和 wheel 失败，将继续安装。",
     "removing": "正在恢复 DML 原件并卸载旧推理后端…",
@@ -54,7 +52,6 @@ TEXT = {
     "download": "正在从 NVIDIA 下载 {url}",
     "downloaded": "已下载 {size:.1f} MiB",
     "of_total": " / {total:.1f} MiB（{percent:.1f}%）",
-
     "version": "无法读取或校验版本文件 {path}。",
     "missing": "缺少文件 {path}。",
     "invalid_plan": "后端与依赖组合无效。",

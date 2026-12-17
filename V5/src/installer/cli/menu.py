@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 from shared.receipt import Language
+
 from ..locales import en_us, zh_cn
 from .backend_menu import select
 from .color import cyan, green, note_on_hint, red, yellow
@@ -43,7 +44,9 @@ class Console:
             total, size = params["total"], params["size"]
             message = self.tr("downloaded", size=size / 2**20)
             if total:
-                message += self.tr("of_total", total=total / 2**20, percent=size * 100 / total)
+                message += self.tr(
+                    "of_total", total=total / 2**20, percent=size * 100 / total
+                )
             print("\r" + message, end="", flush=True)
             return
         if failure is not None:
@@ -52,7 +55,13 @@ class Console:
             self.diagnostic(failure)
             print(self.tr("log", path=self.log))
             return
-        color = green if code in ("done", "encoder") else yellow if code == "retry" else cyan
+        color = (
+            green
+            if code in ("done", "encoder")
+            else yellow
+            if code == "retry"
+            else cyan
+        )
         print(color("\n" + self.tr(code, **params)))
 
     def choose(self, title, options, default=0, note="", bilingual=False):
@@ -73,11 +82,17 @@ class Console:
         while True:
             if sys.stdin.isatty() and sys.platform == "win32":
                 import msvcrt
+
                 while msvcrt.kbhit():
                     msvcrt.getch()
             answer = input(hint).strip()
             if not answer:
-                print(note_on_hint(hint, self.tr("selected", option=options[default].splitlines()[0])))
+                print(
+                    note_on_hint(
+                        hint,
+                        self.tr("selected", option=options[default].splitlines()[0]),
+                    )
+                )
                 return default
             if answer == "0":
                 return None
@@ -93,7 +108,9 @@ class Console:
         print("0. " + text["exit"] + "\n")
 
     def language(self):
-        answer = self.choose(self.tr("language"), [self.tr("zh"), self.tr("en")], bilingual=True)
+        answer = self.choose(
+            self.tr("language"), [self.tr("zh"), self.tr("en")], bilingual=True
+        )
         if answer is not None:
             self.text = (zh_cn.TEXT, en_us.TEXT)[answer]
             return (Language.ZH, Language.EN)[answer]
@@ -107,7 +124,9 @@ class Console:
         return self._yes_no("mirrors")
 
     def action(self):
-        answer = self.choose(self.tr("action"), [self.tr("install"), self.tr("reinstall")])
+        answer = self.choose(
+            self.tr("action"), [self.tr("install"), self.tr("reinstall")]
+        )
         return None if answer is None else ("install", "reinstall")[answer]
 
     def confirm(self):

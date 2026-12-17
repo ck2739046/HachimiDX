@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from shared.op_result import Issue, OpResult
 from shared.receipt import Backend
+
 from ..hardware.nvidia import GPU
 
 

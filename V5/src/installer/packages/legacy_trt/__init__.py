@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 
 from shared.op_result import OpResult, err, ok
+
 from ..pip_runner import Runner
 from . import runtime
 from .archive import extract
@@ -24,8 +25,13 @@ def install(runner: Runner) -> OpResult:
             return result
         wheel, stage = result.value
         wheel_started = True
-        result = runner.pip(runner.layout.inference, "install", str(wheel),
-                            "--no-deps", "--force-reinstall")
+        result = runner.pip(
+            runner.layout.inference,
+            "install",
+            str(wheel),
+            "--no-deps",
+            "--force-reinstall",
+        )
         if not result.is_ok:
             return result
         runtime_started = True

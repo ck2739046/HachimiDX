@@ -7,8 +7,10 @@ from shared.op_result import OpResult, err, ok
 VERSION = "8.6.1"
 ARCHIVE = "8.6.1.6"
 WHEEL = f"tensorrt-{VERSION}-cp311-none-win_amd64.whl"
-URL = ("https://developer.nvidia.com/downloads/compute/machine-learning/"
-       f"tensorrt/secure/{VERSION}/zip/TensorRT-{ARCHIVE}.Windows10.x86_64.cuda-11.8.zip")
+URL = (
+    "https://developer.nvidia.com/downloads/compute/machine-learning/"
+    f"tensorrt/secure/{VERSION}/zip/TensorRT-{ARCHIVE}.Windows10.x86_64.cuda-11.8.zip"
+)
 
 
 def extract(path: Path) -> OpResult:
@@ -23,10 +25,15 @@ def extract(path: Path) -> OpResult:
                 shutil.copyfileobj(src, out)
             for member in archive.infolist():
                 file = PurePosixPath(member.filename)
-                if file.parent != PurePosixPath(root, "lib") or file.suffix.lower() != ".dll":
+                if (
+                    file.parent != PurePosixPath(root, "lib")
+                    or file.suffix.lower() != ".dll"
+                ):
                     continue
                 if Path(file.name).name != file.name or ":" in file.name:
-                    return err("Invalid DLL path", code="archive", error_raw=member.filename)
+                    return err(
+                        "Invalid DLL path", code="archive", error_raw=member.filename
+                    )
                 with archive.open(member) as src, (lib / file.name).open("wb") as out:
                     shutil.copyfileobj(src, out)
         return ok((wheel, lib.parent))

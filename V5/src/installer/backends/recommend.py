@@ -1,4 +1,5 @@
 from shared.receipt import Backend
+
 from ..hardware.probe import Hardware
 from .models import Build, Candidate, Report
 from .ncnn import ncnn
@@ -15,7 +16,9 @@ def recommend(hw: Hardware) -> list[Report]:
         (Backend.NCNN, hw.vulkan, ncnn),
     ):
         if result.is_ok:
-            reports.append(Report(backend, tuple(check(device) for device in result.value)))
+            reports.append(
+                Report(backend, tuple(check(device) for device in result.value))
+            )
         else:
             reports.append(Report(backend, (), result))
     reports.append(Report(Backend.CPU, (Candidate(hw.cpu.value or "", Build.CPU),)))

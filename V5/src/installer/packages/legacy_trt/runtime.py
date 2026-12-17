@@ -2,6 +2,7 @@ import shutil
 from pathlib import Path
 
 from shared.op_result import OpResult, err, ok
+
 from ..pip_runner import Runner
 from .archive import ARCHIVE, VERSION
 
@@ -12,12 +13,16 @@ def remove_tree(path: Path) -> OpResult:
     except FileNotFoundError:
         return ok()
     except OSError as exc:
-        return err("Cannot access runtime directory", code="cleanup", error_raw=(path, exc))
+        return err(
+            "Cannot access runtime directory", code="cleanup", error_raw=(path, exc)
+        )
     try:
         shutil.rmtree(path)
         return ok()
     except OSError as exc:
-        return err("Cannot delete runtime directory", code="cleanup", error_raw=(path, exc))
+        return err(
+            "Cannot delete runtime directory", code="cleanup", error_raw=(path, exc)
+        )
 
 
 def remove(runner: Runner):
@@ -52,5 +57,10 @@ print(json.dumps(builder is not None))
 """
     result = runner.query(runner.layout.inference, script, timeout=90)
     if not result.is_ok or result.value is not True:
-        return err("TensorRT Builder failed", code="builder", inner=result, error_raw=result.value)
+        return err(
+            "TensorRT Builder failed",
+            code="builder",
+            inner=result,
+            error_raw=result.value,
+        )
     return ok()

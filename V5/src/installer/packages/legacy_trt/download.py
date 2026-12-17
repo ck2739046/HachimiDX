@@ -3,6 +3,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from shared.op_result import OpResult, err, ok
+
 from .archive import URL
 
 
@@ -19,4 +20,8 @@ def download(path: Path, notify) -> OpResult:
                 notify("progress", size=size, total=total)
         return ok()
     except (OSError, HTTPException, ValueError) as exc:
-        return err("TensorRT download failed", code="download_failed", error_raw=(URL, path, exc))
+        return err(
+            "TensorRT download failed",
+            code="download_failed",
+            error_raw=(URL, path, exc),
+        )

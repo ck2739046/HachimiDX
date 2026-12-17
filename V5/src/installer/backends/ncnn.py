@@ -1,4 +1,5 @@
 from shared.op_result import Issue
+
 from ..hardware.probe_types import Device
 from .models import Build, Candidate
 

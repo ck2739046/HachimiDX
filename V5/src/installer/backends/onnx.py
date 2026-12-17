@@ -1,4 +1,5 @@
 from shared.op_result import Issue
+
 from ..hardware.nvidia import GPU
 from ..hardware.probe_types import Device
 from .models import Build, Candidate
@@ -18,7 +19,9 @@ def cuda(gpu: GPU, minimum=(5, 0)) -> Candidate:
         return reject("unknown_specs")
     if gpu.sm < minimum:
         return reject("low_sm", minimum=version_text(minimum))
-    build, required = (Build.CU130, (580, 65)) if gpu.sm >= (7, 5) else (Build.CU118, (520, 6))
+    build, required = (
+        (Build.CU130, (580, 65)) if gpu.sm >= (7, 5) else (Build.CU118, (520, 6))
+    )
     if gpu.driver is None:
         return reject("unknown_specs")
     if gpu.driver < required:

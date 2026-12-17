@@ -1,6 +1,7 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from shared.receipt import Backend
+
 from ..backends.models import Candidate, Report
 from ..backends.onnx import version_text
 from .color import green, red, yellow
@@ -19,8 +20,13 @@ def details(ui, card: Candidate):
         return card.name or ui.tr("cpu_unknown")
     gpu = card.gpu
     memory = "N/A" if gpu.vram_mib is None else f"{gb(gpu.vram_mib)} GB"
-    return ui.tr("details", name=card.name, memory=memory, sm=version_text(gpu.sm),
-                 driver=version_text(gpu.driver, driver=True))
+    return ui.tr(
+        "details",
+        name=card.name,
+        memory=memory,
+        sm=version_text(gpu.sm),
+        driver=version_text(gpu.driver, driver=True),
+    )
 
 
 def render(ui, report: Report):

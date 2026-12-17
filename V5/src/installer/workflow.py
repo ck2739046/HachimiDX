@@ -5,6 +5,7 @@ from shared.layout import Layout
 from shared.op_result import OpResult, err, ok
 from shared.receipt import InstallReceipt, write_receipt
 from shared.version import read_version
+
 from .backends.recommend import recommend
 from .hardware.probe import probe
 from .packages import legacy_trt
@@ -27,7 +28,9 @@ def preflight(plan: Plan, runner: Runner) -> OpResult:
         required.extend(dml.sources(restore=True))
     for path in required:
         if not path.is_file():
-            return err(f"Missing file {path}", code="missing", path=path, error_raw=path)
+            return err(
+                f"Missing file {path}", code="missing", path=path, error_raw=path
+            )
     for exe, minor in environments(layout, not plan.inference):
         result = runner.check_python(exe, minor)
         if not result.is_ok:
@@ -75,7 +78,9 @@ def handoff(plan: Plan, language, runner: Runner):
     if plan.include_preferences:
         runner.notify("encoding")
         assets = runner.layout.assets
-        result = detect_encoder(assets / "ffmpeg/bin/ffmpeg.exe", assets / "test_h264.mp4")
+        result = detect_encoder(
+            assets / "ffmpeg/bin/ffmpeg.exe", assets / "test_h264.mp4"
+        )
         if result.is_ok:
             encoder = result.value
             runner.notify("encoder", encoder=encoder)

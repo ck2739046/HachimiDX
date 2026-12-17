@@ -7,7 +7,7 @@ TEXT = {
     "hint": "Press Enter for default",
     "prompt": "Please input",
     "invalid": "Invalid input. Please try again.",
-    "selected": "Defaulting to \"{option}\".",
+    "selected": 'Defaulting to "{option}".',
     "mirrors": "Use PyPI mirrors for faster downloads? Recommended only in mainland China.",
     "yes": "Yes",
     "no": "No",
@@ -19,7 +19,6 @@ TEXT = {
     "launch_failed": "Cannot start {path}.",
     "launching": "Starting HachimiDX…",
     "edition": "HachimiDX {version} · {edition}",
-
     "detecting": "Checking inference backends and GPUs…",
     "summary": "Inference backend detection results",
     "backend": "Select an inference backend to install",
@@ -36,7 +35,6 @@ TEXT = {
     "low_d3d": "Direct3D 12 feature level 12_0 is required.",
     "no_compute": "No usable Vulkan compute queue.",
     "probe_failed": "{api} probe failed.",
-
     "upgrade": "Upgrading pip and wheel for {path}…",
     "upgrade_warning": "Could not upgrade pip and wheel. Continuing.",
     "removing": "Restoring original DML files and removing existing backends…",
@@ -54,7 +52,6 @@ TEXT = {
     "download": "Downloading from NVIDIA at {url}",
     "downloaded": "Downloaded {size:.1f} MiB",
     "of_total": " / {total:.1f} MiB ({percent:.1f}%)",
-
     "version": "Cannot read or validate {path}.",
     "missing": "Missing file {path}.",
     "invalid_plan": "Invalid backend or dependency set.",

@@ -22,7 +22,9 @@ class AppInfo:
 
 
 def parse_version(raw: str) -> tuple[int, int, int] | None:
-    match = re.match(r"\s*v?([0-9]+)\.([0-9]+)\.([0-9]+)(?!\d|\.\d)", raw, re.I)
+    match = re.match(
+        r"\s*v?([0-9]+)\.([0-9]+)\.([0-9]+)(?!\d|\.\d)", raw, re.IGNORECASE
+    )
     if match:
         try:
             return tuple(map(int, match.groups()))
@@ -33,13 +35,19 @@ def parse_version(raw: str) -> tuple[int, int, int] | None:
 
 def _http(url):
     parts = urlsplit(url)
-    return (parts.scheme in ("http", "https") and parts.hostname
-            and parts.port != 0 and not any(c.isspace() for c in url))
+    return (
+        parts.scheme in ("http", "https")
+        and parts.hostname
+        and parts.port != 0
+        and not any(c.isspace() for c in url)
+    )
 
 
 def read_version(path: Path) -> OpResult[AppInfo]:
     def invalid(reason):
-        return err(f"Invalid version file {path}", code="version", path=path, error_raw=reason)
+        return err(
+            f"Invalid version file {path}", code="version", path=path, error_raw=reason
+        )
 
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

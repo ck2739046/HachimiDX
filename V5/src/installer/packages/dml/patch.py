@@ -2,6 +2,7 @@ import shutil
 from pathlib import Path
 
 from shared.op_result import OpResult, err, ok
+
 from ..pip_runner import Runner
 
 TARGETS = ("nn/backends/onnx.py", "engine/exporter.py")
@@ -21,9 +22,16 @@ def patch(runner: Runner, *, restore=False) -> OpResult:
     result = runner.query(exe, LOCATE)
     if not result.is_ok:
         return result
-    if not isinstance(result.value, str) or not Path(result.value).is_relative_to(exe.parent):
-        return err("Unexpected Ultralytics directory", code="metadata", error_raw=result.value)
-    copies = [(src, Path(result.value) / target) for src, target in zip(sources(restore), TARGETS)]
+    if not isinstance(result.value, str) or not Path(result.value).is_relative_to(
+        exe.parent
+    ):
+        return err(
+            "Unexpected Ultralytics directory", code="metadata", error_raw=result.value
+        )
+    copies = [
+        (src, Path(result.value) / target)
+        for src, target in zip(sources(restore), TARGETS)
+    ]
     for src, dst in copies:
         for path in (src, dst):
             if not path.is_file():
@@ -32,5 +40,7 @@ def patch(runner: Runner, *, restore=False) -> OpResult:
         try:
             shutil.copyfile(src, dst)
         except OSError as exc:
-            return err("DML copy failed", code="patch", path=dst, error_raw=(src, dst, exc))
+            return err(
+                "DML copy failed", code="patch", path=dst, error_raw=(src, dst, exc)
+            )
     return ok()
