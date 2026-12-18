@@ -38,12 +38,13 @@ class Plan:
 def make_plan(
     edition: str, action: str, mirrors: bool, choice: Choice | None
 ) -> OpResult[Plan]:
-    lite = edition == "lite"
+    edition_key = edition.lower()
+    lite = edition_key == "lite"
     main = (Install(MAIN if lite else (*MAIN, OPENCV)), Install((ELA,), "ela"))
     if lite:
         return ok(Plan(mirrors, main, (), None))
     if (
-        edition != "full"
+        edition_key != "full"
         or action not in ("install", "reinstall")
         or choice is None
         or choice.backend not in Backend
