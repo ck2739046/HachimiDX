@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 
+from shared.op_result import format_op_result
 from shared.receipt import Language
 
 from ..locales import en_us, zh_cn
@@ -28,16 +29,7 @@ class Console:
             print(cyan(title))
 
     def diagnostic(self, failure, prefix=""):
-        while failure is not None:
-            if failure.issues:
-                for issue in failure.issues:
-                    print(prefix + self.tr(issue.code, **issue.params))
-            elif failure.error_msg:
-                print(prefix + failure.error_msg)
-            if failure.error_raw is not None:
-                print(prefix + repr(failure.error_raw))
-            failure = failure.inner
-            prefix += "  "
+        print(format_op_result(failure, tr=self.tr, prefix=prefix))
 
     def notify(self, code, *, failure=None, **params):
         if code == "progress":
