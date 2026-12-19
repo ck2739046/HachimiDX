@@ -11,23 +11,25 @@ from .cli.color import red
 from .cli.menu import Console
 from .workflow import run
 
+# 通知 install.bat 跳过 pause，让用户直接进入主程序。
 LAUNCHED = 273
 
 
-def launch(layout, ui):
+def launch(layout: Layout, ui: Console) -> int:
     exe = layout.root / "HachimiDX.exe"
     ui.notify("launching")
     try:
         subprocess.Popen([str(exe)], cwd=layout.root)
     except OSError as exc:
-        ui.notify(
-            "launch_failed", path=exe, failure=err("Launch failed", error_raw=exc)
-        )
+        # 依赖已安装成功，启动失败只需提示用户。
+        failure = err("Launch failed", error_raw=exc)
+        ui.notify("launch_failed", path=exe, failure=failure)
         return 0
     return LAUNCHED
 
 
-def main(args):
+def main(args: list[str]) -> int:
+    """批处理传入日志路径和可选操作 install / reinstall。"""
 
     if not args:
         print("Missing log path / 缺少日志路径")
@@ -39,6 +41,7 @@ def main(args):
     status = 0
 
     # 启动 logger
+    # 第一条输出之前就要接管真实控制台，确保日志包含完整交互。
     try:
         from .cli.console_journal import ConsoleJournal
 
@@ -50,10 +53,12 @@ def main(args):
 
     try:
         # 打印启动时间戳
-        print(datetime.now().astimezone().isoformat(timespec="seconds"))
+        started_at = datetime.now().astimezone()
+        print(started_at.isoformat(timespec="seconds"))
+
         # 进入安装流程
-        action_args = args[1] if len(args) > 1 else None
-        result: OpResult[bool] = run(layout, action_args, ui)
+        requested_action = args[1] if len(args) > 1 else None
+        result: OpResult[bool] = run(layout, requested_action, ui)
 
         # 处理安装结果
         if not result.is_ok:
@@ -76,6 +81,7 @@ def main(args):
         status = 1
 
     finally:
+        # 正常结束、菜单退出和异常中断都需要将最后几行日志写入文件。
         try:
             journal.finish()
         except (OSError, ValueError) as exc:

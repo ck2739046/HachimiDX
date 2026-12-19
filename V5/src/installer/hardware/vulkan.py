@@ -1,6 +1,10 @@
+"""在独立子进程中枚举 Vulkan 集显和独显，检查是否存在可用计算队列。"""
+
 import ctypes
 
 from .probe_types import Device
+
+_MAX_ENUMERATION_ATTEMPTS = 3
 
 VK_SUCCESS = 0
 VK_INCOMPLETE = 5
@@ -48,8 +52,8 @@ class _VkPhysicalDeviceProperties(ctypes.Structure):
         ("_header", ctypes.c_uint32 * 4),
         ("deviceType", ctypes.c_uint32),
         ("deviceName", ctypes.c_char * VK_MAX_PHYSICAL_DEVICE_NAME_SIZE),
-        # Vulkan 1.0 vulkan_core.h, Windows x64 ABI. UUID ends at 292.
-        # VkPhysicalDeviceLimits starts at 296 (8-byte alignment, 504 bytes).
+        # 按 vulkan_core.h 的 Windows x64 布局保留未读取的字段。
+        # UUID 结束于偏移 292，limits 按 8 字节对齐，从 296 开始占 504 字节。
         ("pipelineCacheUUID", ctypes.c_uint8 * 16),
         ("limits", ctypes.c_uint64 * 63),
         ("sparseProperties", ctypes.c_uint32 * 5),
@@ -74,6 +78,7 @@ class _VkQueueFamilyProperties(ctypes.Structure):
 
 
 def _make_version(major: int, minor: int, patch: int) -> int:
+    # Vulkan 1.0 的 VK_MAKE_VERSION 将三段版本号打包到同一个 32 位整数。
     return (major << 22) | (minor << 12) | patch
 
 
@@ -139,7 +144,8 @@ def _create_instance(vulkan) -> VkInstance:
 
 
 def _enumerate_physical_devices(vulkan, instance: VkInstance) -> list[VkPhysicalDevice]:
-    for _ in range(3):
+    # 第一次调用查询数量，第二次才填充数组。两次调用之间显卡列表可能变化。
+    for _ in range(_MAX_ENUMERATION_ATTEMPTS):
         count = ctypes.c_uint32(0)
         result = vulkan.vkEnumeratePhysicalDevices(instance, ctypes.byref(count), None)
         if result != VK_SUCCESS:
@@ -156,6 +162,7 @@ def _enumerate_physical_devices(vulkan, instance: VkInstance) -> list[VkPhysical
         )
         if result == VK_SUCCESS:
             return list(devices[: actual_count.value])
+        # VK_INCOMPLETE 表示数组容量不够，重新查询数量再分配。
         if result != VK_INCOMPLETE:
             raise RuntimeError(
                 f"vkEnumeratePhysicalDevices(list) failed with VkResult {result}"
@@ -174,10 +181,13 @@ def _has_compute_queue(vulkan, device: VkPhysicalDevice) -> bool:
     vulkan.vkGetPhysicalDeviceQueueFamilyProperties(
         device, ctypes.byref(count), properties
     )
-    return any(
-        queue.queueCount > 0 and queue.queueFlags & VK_QUEUE_COMPUTE_BIT
-        for queue in properties[: count.value]
-    )
+    # 只有标记支持计算、且至少有一条队列的队列族才可用于 NCNN。
+    for queue_family in properties[: count.value]:
+        if queue_family.queueCount == 0:
+            continue
+        if queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT:
+            return True
+    return False
 
 
 def enumerate_devices() -> list[Device]:
@@ -197,12 +207,10 @@ def enumerate_devices() -> list[Device]:
                 VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU,
             }:
                 continue
-            gpu_name = (
-                bytes(properties.deviceName)
-                .split(b"\0", 1)[0]
-                .decode("utf-8", errors="replace")
-            )
-            gpus.append(Device(gpu_name, _has_compute_queue(vulkan, device)))
+            name_bytes = bytes(properties.deviceName).split(b"\0", 1)[0]
+            gpu_name = name_bytes.decode("utf-8", errors="replace")
+            has_compute_queue = _has_compute_queue(vulkan, device)
+            gpus.append(Device(name=gpu_name, supported=has_compute_queue))
         return gpus
     finally:
         vulkan.vkDestroyInstance(instance, None)

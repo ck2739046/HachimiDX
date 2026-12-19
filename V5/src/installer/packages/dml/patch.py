@@ -5,42 +5,58 @@ from shared.op_result import OpResult, err, ok
 
 from ..pip_runner import Runner
 
+# 两份补丁都以文件名保存，目标路径相对于 ultralytics 包目录。
 TARGETS = ("nn/backends/onnx.py", "engine/exporter.py")
+
+# 由 3.11 返回实际安装位置，避免把主环境的 site-packages 路径套到推理环境。
 LOCATE = """
-import importlib.metadata as md, json
-print(json.dumps(str(md.distribution('ultralytics').locate_file('ultralytics').resolve())))
+import importlib.metadata as md
+import json
+
+distribution = md.distribution("ultralytics")
+package_dir = distribution.locate_file("ultralytics").resolve()
+print(json.dumps(str(package_dir)))
 """
 
 
-def sources(restore=False) -> tuple[Path, ...]:
-    base = Path(__file__).parent / ("original" if restore else "modified")
-    return tuple(base / Path(file).name for file in TARGETS)
+def sources(restore: bool = False) -> tuple[Path, ...]:
+    folder_name = "original" if restore else "modified"
+    source_dir = Path(__file__).parent / folder_name
+    return tuple(source_dir / Path(target).name for target in TARGETS)
 
 
-def patch(runner: Runner, *, restore=False) -> OpResult:
-    exe = runner.layout.inference
-    result = runner.query(exe, LOCATE)
-    if not result.is_ok:
-        return result
-    if not isinstance(result.value, str) or not Path(result.value).is_relative_to(
-        exe.parent
-    ):
+def patch(runner: Runner, *, restore: bool = False) -> OpResult[None]:
+    """安装 DML 时覆盖两个文件，重装后端前用相同的流程恢复原件。"""
+    exe = runner.layout.inference_python_exe
+    location_result = runner.query(exe, LOCATE)
+    if not location_result.is_ok:
+        return location_result
+
+    # 限制在当前推理环境内，防止误改用户单独安装的 Ultralytics。
+    location = location_result.value
+    if not isinstance(location, str) or not Path(location).is_relative_to(exe.parent):
         return err(
-            "Unexpected Ultralytics directory", code="metadata", error_raw=result.value
+            "Unexpected Ultralytics directory", code="metadata", error_raw=location
         )
-    copies = [
-        (src, Path(result.value) / target)
-        for src, target in zip(sources(restore), TARGETS)
-    ]
-    for src, dst in copies:
-        for path in (src, dst):
+
+    # 两对文件齐全后才开始复制，避免第二个文件缺失时只改了一半。
+    package_dir = Path(location)
+    copies = []
+    for source, relative_path in zip(sources(restore), TARGETS):
+        destination = package_dir / relative_path
+        for path in (source, destination):
             if not path.is_file():
                 return err(f"Missing {path}", code="missing", path=path, error_raw=path)
-    for src, dst in copies:
+        copies.append((source, destination))
+
+    for source, destination in copies:
         try:
-            shutil.copyfile(src, dst)
+            shutil.copyfile(source, destination)
         except OSError as exc:
             return err(
-                "DML copy failed", code="patch", path=dst, error_raw=(src, dst, exc)
+                "DML copy failed",
+                code="patch",
+                path=destination,
+                error_raw=(source, destination, exc),
             )
     return ok()

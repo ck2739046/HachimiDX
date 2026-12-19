@@ -1,28 +1,28 @@
 import sys
 from pathlib import Path
 
-from shared.op_result import format_op_result
+from shared.op_result import OpResult, format_op_result
 from shared.receipt import Language
 
-from ..backends.models import Choice
+from ..backends.models import Choice, Report
 from ..locales import en_us, zh_cn
 from .backend_menu import select
 from .color import cyan, green, note_on_hint, red, yellow
 
 
 class Console:
-    def __init__(self, log: Path):
+    def __init__(self, log: Path) -> None:
         self.log = log
         self.text = en_us.TEXT  # 默认英语
 
-    def tr(self, key, **params):
+    def tr(self, key: str, **params) -> str:
         if key not in self.text:
             print(yellow(f"[i18n] {key}"))
         fallback_template = en_us.TEXT.get(key, key)  # 默认英语
         template = self.text.get(key, fallback_template)
         return template.format(**params)
 
-    def banner(self, path) -> None:
+    def banner(self, path: Path) -> None:
         try:
             title = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
@@ -31,32 +31,34 @@ class Console:
         else:
             print(cyan(title))
 
-    def diagnostic(self, failure, prefix="") -> None:
+    def diagnostic(self, failure: OpResult, prefix: str = "") -> None:
         formatted_diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
         print(formatted_diagnostic)
 
-    def notify(self, code, *, failure=None, **params) -> None:
-        # 打印进度
+    def _print_progress(self, completed_bytes: int, total_bytes: int) -> None:
+        # 服务端没有返回文件大小时，total_bytes 为 0，只显示已下载量。
+        completed_mib = completed_bytes / 1024 / 1024
+        message = self.tr("downloaded", size=completed_mib)
+        if total_bytes > 0:
+            total_mib = total_bytes / 1024 / 1024
+            percent = completed_bytes * 100 / total_bytes
+            message += self.tr("of_total", total=total_mib, percent=percent)
+
+        # 回到本行开头刷新进度，避免每个数据块都打印一行。
+        print("\r" + message, end="", flush=True)
+
+    def notify(self, code: str, *, failure: OpResult | None = None, **params) -> None:
         if code == "progress":
-            total_byte, completed_byte = params["total"], params["completed"]
-            completed_mb = completed_byte / 1024 / 1024  # byte -> kb -> mb
-            message = self.tr("downloaded", size=completed_mb)
-            if total_byte:
-                total_mb = total_byte / 1024 / 1024  # byte -> kb -> mb
-                percent = completed_byte * 100 / total_byte
-                message += self.tr(
-                    "of_total",
-                    total=total_mb,
-                    percent=percent,
-                )
-            print("\r" + message, end="", flush=True)
+            self._print_progress(params["completed"], params["total"])
             return
 
         # 打印错误诊断
         if failure is not None:
             # (可选) 多打印一条警告标题
             if code != "diagnostic":
-                print(yellow(f"\n{self.tr('warning')} — {self.tr(code, **params)}"))
+                warning_title = self.tr("warning")
+                message = self.tr(code, **params)
+                print(yellow(f"\n{warning_title} — {message}"))
             # 打印错误诊断信息
             self.diagnostic(failure)
             # 打印日志路径
@@ -70,7 +72,8 @@ class Console:
             color = yellow
         else:
             color = cyan
-        print(color("\n" + self.tr(code, **params)))
+        message = self.tr(code, **params)
+        print(color("\n" + message))
 
     def choose(self, title, options, default_option_index=0, note="") -> int | None:
         """打印选择菜单，读取用户输入，校验后返回选中项的索引"""
@@ -170,7 +173,8 @@ class Console:
         return (Language.ZH, Language.EN)[answer]
 
     def _yes_no(self, key, default=0) -> bool | None:
-        answer = self.choose(self.tr(key), [self.tr("yes"), self.tr("no")], default)
+        options = [self.tr("yes"), self.tr("no")]
+        answer = self.choose(self.tr(key), options, default)
         if answer is None:  # 用户选择了 exit
             return None
         return answer == 0  # 0 = yes, 1 = no
@@ -187,9 +191,10 @@ class Console:
         return ("install", "reinstall")[answer]
 
     def ask_confirm(self) -> bool | None:
+        # 重装会卸载旧后端，直接按回车默认取消。
         return self._yes_no("confirm", default=1)
 
-    def ask_backend(self, reports) -> Choice | None:
+    def ask_backend(self, reports: list[Report]) -> Choice | None:
         return select(self, reports)
 
     def ask_open_app(self) -> bool:

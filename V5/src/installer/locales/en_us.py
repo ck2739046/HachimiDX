@@ -1,4 +1,5 @@
 TEXT = {
+    # 通用菜单和双语提示
     "language": "Please select your language",
     "zh": "Simplified Chinese",
     "en": "English",
@@ -8,6 +9,7 @@ TEXT = {
     "prompt": "Please input",
     "invalid": "Invalid input. Please try again.",
     "selected": 'Defaulting to "{option}".',
+    # 安装操作与启动确认
     "pypi_mirrors": "Use PyPI mirrors for faster downloads? Recommended only in mainland China.",
     "yes": "Yes",
     "no": "No",
@@ -19,6 +21,7 @@ TEXT = {
     "launch_failed": "Cannot start {path}.",
     "launching": "Starting HachimiDX…",
     "edition": "HachimiDX {version} · {edition}",
+    # 后端检测摘要与逐卡判定
     "detecting": "Checking inference backends and GPUs…",
     "summary": "Inference backend detection results",
     "backend": "Select an inference backend to install",
@@ -35,6 +38,7 @@ TEXT = {
     "low_d3d": "Direct3D 12 feature level 12_0 is required.",
     "no_compute": "No usable Vulkan compute queue.",
     "probe_failed": "{api} probe failed.",
+    # 安装步骤、工具升级与交接
     "upgrade": "Upgrading pip and wheel for {path}…",
     "upgrade_warning": "Could not upgrade pip and wheel. Continuing.",
     "removing": "Restoring original DML files and removing existing backends…",
@@ -46,12 +50,14 @@ TEXT = {
     "encoder_warning": "Encoder detection failed. Keeping the current setting.",
     "receipt_warning": "Dependencies are installed, but installation preferences could not be passed to the app.",
     "done": "Installation complete.",
+    # pip 命令和下载进度
     "command": "{cmd}",
     "exit_code": "Exit code {status}",
     "retry": "Retrying with {url}",
     "download": "Downloading from NVIDIA at {url}",
     "downloaded": "Downloaded {size:.1f} MiB",
     "of_total": " / {total:.1f} MiB ({percent:.1f}%)",
+    # 错误诊断与收尾提示；除 log、interrupted、warning 外对应 Issue.code
     "version": "Cannot read or validate {path}.",
     "missing": "Missing file {path}.",
     "invalid_plan": "Invalid backend or dependency set.",

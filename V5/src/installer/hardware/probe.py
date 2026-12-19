@@ -18,36 +18,59 @@ class Hardware:
     vulkan: OpResult[list[Device]]
 
 
+def _parse_devices(rows: object) -> list[Device] | None:
+    """空列表表示没有设备。None 表示子进程返回的数据不符合约定。"""
+    if not isinstance(rows, list):
+        return None
+
+    devices = []
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+
+        name = row.get("name")
+        supported = row.get("supported")
+        if not isinstance(name, str) or not name.strip():
+            return None
+        if not isinstance(supported, bool):
+            return None
+
+        devices.append(Device(name=name, supported=supported))
+    return devices
+
+
 def native(layout: Layout, api: str) -> OpResult[list[Device]]:
-    cmd = [str(layout.main), "-m", "installer.hardware.native", api]
+    """每个原生 API 使用独立进程，驱动崩溃或卡住只影响这一项。"""
+    cmd = [str(layout.main_python_exe), "-m", "installer.hardware.native", api]
     try:
         proc = subprocess.run(
             cmd, check=False, cwd=layout.root / "src", capture_output=True, timeout=12
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return err("Device probe failed", code="probe_failed", api=api, error_raw=exc)
-    if proc.returncode == 0:
-        try:
-            rows = json.loads(proc.stdout)
-        except (ValueError, RecursionError) as exc:
-            return err(
-                "Invalid probe JSON",
-                code="probe_failed",
-                api=api,
-                error_raw=(proc, exc),
-            )
-        if isinstance(rows, list) and all(
-            isinstance(row, dict)
-            and isinstance(row.get("name"), str)
-            and row["name"].strip()
-            and isinstance(row.get("supported"), bool)
-            for row in rows
-        ):
-            return ok([Device(row["name"], row["supported"]) for row in rows])
-    return err("Device probe failed", code="probe_failed", api=api, error_raw=proc)
+
+    # 退出码异常时保留完整进程结果，包括原始输出和错误信息。
+    if proc.returncode != 0:
+        return err("Device probe failed", code="probe_failed", api=api, error_raw=proc)
+
+    try:
+        rows = json.loads(proc.stdout)
+    except (ValueError, RecursionError) as exc:
+        return err(
+            "Invalid probe JSON", code="probe_failed", api=api, error_raw=(proc, exc)
+        )
+
+    devices = _parse_devices(rows)
+    if devices is None:
+        return err("Device probe failed", code="probe_failed", api=api, error_raw=proc)
+    return ok(devices)
 
 
 def probe(layout: Layout) -> Hardware:
+    # 每项各自保留成功或失败结果。某一项失败时仍要继续探测其余硬件。
     return Hardware(
-        cpu_name(), nvidia(), native(layout, "d3d12"), native(layout, "vulkan")
+        cpu=cpu_name(),
+        nvidia=nvidia(),
+        d3d12=native(layout, "d3d12"),
+        vulkan=native(layout, "vulkan"),
     )

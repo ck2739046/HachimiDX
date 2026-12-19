@@ -5,6 +5,7 @@ from .models import Build, Candidate
 
 
 def ncnn(device: Device) -> Candidate:
-    if device.supported:
-        return Candidate(device.name, Build.CPU)
-    return Candidate(device.name, None, Issue("no_compute"))
+    # NCNN 用 Vulkan 队列计算，配套的 Torch 使用 CPU 版。
+    if not device.supported:
+        return Candidate(device.name, build=None, reason=Issue("no_compute"))
+    return Candidate(device.name, build=Build.CPU)

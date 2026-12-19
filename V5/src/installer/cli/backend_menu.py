@@ -1,26 +1,38 @@
-from ..backends.models import Choice
+from ..backends.models import Choice, Report
 from .backend_report import details, label, render
 
 
-def select(ui, reports) -> Choice | None:
+def select(ui, reports: list[Report]) -> Choice | None:
+    """先选后端。同一后端有多组可用依赖时，再询问用户要安装哪一组。"""
+    # 摘要包含不可用的后端，菜单只列可用项。CPU 保证至少有一项。
     print("\n" + ui.tr("summary"))
+    available_reports = []
     for report in reports:
         render(ui, report)
-    options = [report for report in reports if report.groups]
-    names = [label(report.backend) for report in options]
-    index = ui.choose(
-        ui.tr("backend"), names, note=ui.tr("recommend", backend=names[0])
-    )
-    if index is None:
+        if report.groups:
+            available_reports.append(report)
+
+    backend_names = [label(report.backend) for report in available_reports]
+    recommendation = ui.tr("recommend", backend=backend_names[0])
+    backend_index = ui.choose(ui.tr("backend"), backend_names, note=recommendation)
+    if backend_index is None:
         return None
-    report = options[index]
-    groups = report.groups
+
+    selected_report = available_reports[backend_index]
+    groups = selected_report.groups
     builds = list(groups)
     if len(builds) == 1:
-        return Choice(report.backend, builds[0])
-    labels = [
-        build + "\n    " + "\n    ".join(details(ui, card) for card in groups[build])
-        for build in builds
-    ]
-    index = ui.choose(ui.tr("build"), labels)
-    return Choice(report.backend, builds[index]) if index is not None else None
+        return Choice(selected_report.backend, builds[0])
+
+    # 每组只占一个菜单编号，下面缩进列出所有适用的显卡。
+    build_options = []
+    for build, cards in groups.items():
+        lines = [build.value]
+        for card in cards:
+            lines.append("    " + details(ui, card))
+        build_options.append("\n".join(lines))
+
+    build_index = ui.choose(ui.tr("build"), build_options)
+    if build_index is None:
+        return None
+    return Choice(selected_report.backend, builds[build_index])

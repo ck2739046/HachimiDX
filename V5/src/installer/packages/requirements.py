@@ -1,4 +1,3 @@
-"""Exact pins from 02-installation. Only the selected Torch index provides the build suffix."""
 
 from dataclasses import dataclass
 
@@ -6,6 +5,7 @@ from shared.receipt import Backend
 
 from ..backends.models import Build, Choice
 
+# 主程序使用 Python 3.15。先安装 Qt，再从 assets 加载 Ela wheel。
 MAIN = (
     "PyQt6==6.7.1",
     "PyQt6-Qt6==6.7.3",
@@ -22,6 +22,8 @@ ELA = (
     "pyqt6-elawidgettools-0.15.0/wheel/"
     "pyqt6_elawidgettools-0.15.0-cp38-abi3-win_amd64.whl"
 )
+
+# 推理环境使用 Python 3.11，各后端共用下列包。
 COMMON = (
     "ultralytics==8.4.240",
     "onnx==1.17.0",
@@ -29,7 +31,11 @@ COMMON = (
     "lap==0.5.14",
     "filterpy==2.0.0",
 )
+
+# 三种发行包会写入同一个 onnxruntime 目录，只能保留一种。
 RUNTIMES = ("onnxruntime", "onnxruntime-gpu", "onnxruntime-directml")
+
+# 重装后端时连本次选择的目标包也要一起清理。
 REMOVE = (
     *RUNTIMES,
     "torch",
@@ -49,6 +55,8 @@ REMOVE = (
 
 @dataclass(frozen=True)
 class Install:
+    """一次 pip 安装。packages 可带版本号，conflicts 只写互斥的包名。"""
+
     packages: tuple[str, ...]
     source: str = "pypi"
     conflicts: tuple[str, ...] = ()
@@ -57,31 +65,38 @@ class Install:
 def inference_packages(choice: Choice) -> tuple[Install, ...]:
     build = choice.build
     if build == Build.CU118:
-        torch, vision = "2.3.1", "0.18.1"
-        base = ("numpy==1.26.4", "opencv-python==4.11.0.86")
+        torch_version, torchvision_version = "2.3.1", "0.18.1"
+        image_packages = ("numpy==1.26.4", "opencv-python==4.11.0.86")
         runtime = "onnxruntime-gpu==1.18.1"
     else:
-        torch, vision = "2.11.0", "0.26.0"
-        base = ("numpy==2.4.6", OPENCV)
+        torch_version, torchvision_version = "2.11.0", "0.26.0"
+        image_packages = ("numpy==2.4.6", OPENCV)
         if build == Build.CU130:
             runtime = "onnxruntime-gpu==1.32.0"
         elif choice.backend == Backend.DML:
             runtime = "onnxruntime-directml==1.24.4"
         else:
             runtime = "onnxruntime==1.20.1"
-    conflicts = tuple(name for name in RUNTIMES if name != runtime.split("==")[0])
+
+    # 例如目标是 onnxruntime-gpu==1.32.0，冲突清单中只放 CPU 和 DirectML 包。
+    runtime_name = runtime.partition("==")[0]
+    conflicts = tuple(name for name in RUNTIMES if name != runtime_name)
+
+    torch_packages = (
+        f"torch=={torch_version}+{build}",
+        f"torchvision=={torchvision_version}+{build}",
+    )
     steps = [
-        Install((f"torch=={torch}+{build}", f"torchvision=={vision}+{build}"), "torch"),
-        Install((*base, *COMMON)),
+        Install(torch_packages, source="torch"),
+        Install((*image_packages, *COMMON)),
         Install((runtime,), conflicts=conflicts),
     ]
+
+    # 旧版 TensorRT 由 legacy_trt 单独部署，这里只追加在线安装的包。
     if choice.backend == Backend.NCNN:
         steps.append(Install(("ncnn==1.0.20261020", "pnnx==20260526")))
     elif choice.backend == Backend.TRT and build == Build.CU130:
-        steps.extend(
-            (
-                Install(("wheel-stub==0.5.0",)),
-                Install(("tensorrt==10.16.1.11",), "nvidia"),
-            )
-        )
+        steps.append(Install(("wheel-stub==0.5.0",)))
+        steps.append(Install(("tensorrt==10.16.1.11",), source="nvidia"))
+
     return tuple(steps)

@@ -7,19 +7,28 @@ from ..backends.onnx import version_text
 from .color import green, red, yellow
 
 
-def label(backend):
-    return "ONNX CUDA" if backend == Backend.CUDA else backend.value
+def label(backend: Backend) -> str:
+    # 菜单使用 CUDA 的标准拼写。安装记录仍使用枚举值 "ONNX Cuda"。
+    if backend == Backend.CUDA:
+        return "ONNX CUDA"
+    return backend.value
 
 
-def gb(mib):
-    return (Decimal(mib) / 1024).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+def gb(mib: int) -> Decimal:
+    """显存显示时才换算成 GB，按四舍五入保留一位小数。"""
+    gigabytes = Decimal(mib) / 1024
+    return gigabytes.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
 
 
-def details(ui, card: Candidate):
+def details(ui, card: Candidate) -> str:
     if card.gpu is None:
         return card.name or ui.tr("cpu_unknown")
+
     gpu = card.gpu
-    memory = "N/A" if gpu.vram_mib is None else f"{gb(gpu.vram_mib)} GB"
+    memory = "N/A"
+    if gpu.vram_mib is not None:
+        memory = f"{gb(gpu.vram_mib)} GB"
+
     return ui.tr(
         "details",
         name=card.name,
@@ -29,20 +38,39 @@ def details(ui, card: Candidate):
     )
 
 
-def render(ui, report: Report):
-    available = bool(report.groups)
-    complete = available and all(card.build for card in report.devices)
-    color = red if report.failure else green if complete else yellow
-    print(color(f"{'✓' if available else '✗'} {label(report.backend)}"))
-    if report.failure:
+def _format_heading(report: Report) -> str:
+    """打勾代表可以选择。黄色表示只有部分设备符合条件，或没有可用设备。"""
+    name = label(report.backend)
+    if report.failure is not None:
+        return red(f"✗ {name}")
+    if not report.groups:
+        return yellow(f"✗ {name}")
+
+    all_supported = all(card.build is not None for card in report.devices)
+    if all_supported:
+        return green(f"✓ {name}")
+    return yellow(f"✓ {name}")
+
+
+def render(ui, report: Report) -> None:
+    print(_format_heading(report))
+    if report.failure is not None:
         ui.diagnostic(report.failure, prefix="    ")
-    elif not report.devices:
+        return
+    if not report.devices:
         print("    " + ui.tr("empty"))
+        return
+
     for card in report.devices:
-        print(f"    {'✓' if card.build else '✗'} {details(ui, card)}")
-        if card.reason:
-            params = dict(card.reason.params)
-            if card.reason.code == "low_memory":
-                params["actual"] = gb(params["mib"])
-            cause = ui.tr(card.reason.code, **params)
-            print(yellow("      " + ui.tr("reason", reason=cause)))
+        marker = "✓" if card.build is not None else "✗"
+        print(f"    {marker} {details(ui, card)}")
+        if card.reason is None:
+            continue
+
+        # 显存不足时同时显示原始 MiB 与换算值，保留判定结果里的原始参数。
+        params = dict(card.reason.params)
+        if card.reason.code == "low_memory":
+            params["actual"] = gb(params["mib"])
+        cause = ui.tr(card.reason.code, **params)
+        reason_line = ui.tr("reason", reason=cause)
+        print(yellow("      " + reason_line))

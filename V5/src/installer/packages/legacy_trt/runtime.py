@@ -7,7 +7,8 @@ from ..pip_runner import Runner
 from .archive import ARCHIVE, VERSION
 
 
-def remove_tree(path: Path) -> OpResult:
+def remove_tree(path: Path) -> OpResult[None]:
+    # 目录原本不存在时可以继续。实际删除时的权限或占用错误必须保留。
     try:
         path.lstat()
     except FileNotFoundError:
@@ -25,37 +26,50 @@ def remove_tree(path: Path) -> OpResult:
         )
 
 
-def remove(runner: Runner):
-    return remove_tree(runner.layout.inference.parent / "tensorrt_runtime")
+def _runtime_root(runner: Runner) -> Path:
+    return runner.layout.inference_python_exe.parent / "tensorrt_runtime"
 
 
-def deploy(runner: Runner, stage: Path) -> OpResult:
-    result = remove(runner)
-    if not result.is_ok:
-        return result
-    root = runner.layout.inference.parent / "tensorrt_runtime"
+def remove(runner: Runner) -> OpResult[None]:
+    return remove_tree(_runtime_root(runner))
+
+
+def deploy(runner: Runner, stage: Path) -> OpResult[None]:
+    remove_result = remove(runner)
+    if not remove_result.is_ok:
+        return remove_result
+
+    # DLL 就位后再写 current.txt。sitecustomize.py 通过它找到对应版本的 lib。
+    root = _runtime_root(runner)
+    version_dir = root / ARCHIVE
+    marker = root / "current.txt"
     try:
         root.mkdir()
-        stage.rename(root / ARCHIVE)
-        (root / "current.txt").write_text(ARCHIVE, encoding="utf-8")
+        stage.rename(version_dir)
+        marker.write_text(ARCHIVE, encoding="utf-8")
         return ok()
     except OSError as exc:
         return err("Cannot deploy TensorRT", code="deploy", error_raw=(root, exc))
 
 
-def verify(runner: Runner) -> OpResult:
-    # Normal sitecustomize startup must supply all runtime and Torch DLLs.
+def verify(runner: Runner) -> OpResult[None]:
+    # 由 3.11 自带的 sitecustomize.py 加载 DLL。额外指定搜索路径会掩盖部署错误。
     script = f"""
-import json, sys, tensorrt as trt
+import json
+import sys
+import tensorrt as trt
+
 actual = str(trt.__version__)
 expected = {VERSION!r}
 if actual != expected and not actual.startswith(expected + '.'):
     sys.exit(f'Unexpected TensorRT version {{actual}}')
+
 logger = trt.Logger(trt.Logger.ERROR)
 builder = trt.Builder(logger)
 print(json.dumps(builder is not None))
 """
-    result = runner.query(runner.layout.inference, script, timeout=90)
+    # 只有子进程正常退出且输出 JSON true 才算成功。
+    result = runner.query(runner.layout.inference_python_exe, script, timeout=90)
     if not result.is_ok or result.value is not True:
         return err(
             "TensorRT Builder failed",

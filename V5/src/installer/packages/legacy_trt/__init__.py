@@ -9,52 +9,77 @@ from .archive import extract
 from .download import download
 
 
-def install(runner: Runner) -> OpResult:
+def _cleanup_failed_install(
+    runner: Runner, *, wheel_started: bool, runtime_started: bool
+) -> None:
+    """只清理本次已开始部署的组件，清理失败另行报告，保留安装失败的原始原因。"""
+    if runtime_started:
+        remove_result = runtime.remove(runner)
+        if not remove_result.is_ok:
+            runner.notify("cleanup", failure=remove_result)
+
+    if wheel_started:
+        uninstall_result = runner.uninstall(("tensorrt",))
+        if not uninstall_result.is_ok:
+            runner.notify("cleanup", failure=uninstall_result)
+
+
+def install(runner: Runner) -> OpResult[None]:
+    """下载并部署旧版 TensorRT。即使用户中断，也要清除临时文件。"""
     try:
-        temp = Path(tempfile.mkdtemp(dir=runner.layout.temp, prefix="trt-"))
+        temp_dir = Path(tempfile.mkdtemp(dir=runner.layout.temp, prefix="trt-"))
     except OSError as exc:
         return err("Cannot prepare TensorRT directory", code="temp", error_raw=exc)
-    wheel_started = runtime_started = success = False
+
+    # pip 和 DLL 部署都可能只完成一部分，因此调用前就标记该步骤已开始。
+    wheel_started = False
+    runtime_started = False
+    install_complete = False
     try:
-        path = temp / "trt.zip"
-        result = download(path, runner.notify)
-        if not result.is_ok:
-            return result
-        result = extract(path)
-        if not result.is_ok:
-            return result
-        wheel, stage = result.value
+        # 先在临时目录准备 wheel 和 DLL，提取失败时无需卸载已有组件。
+        archive_path = temp_dir / "trt.zip"
+        download_result = download(archive_path, runner.notify)
+        if not download_result.is_ok:
+            return download_result
+
+        extract_result = extract(archive_path)
+        if not extract_result.is_ok:
+            return extract_result
+        wheel_path, staged_runtime = extract_result.value
+
+        # 先安装 Python 包，随后将 DLL 和版本标记部署到同一个 3.11 环境。
         wheel_started = True
-        result = runner.run_pip(
-            runner.layout.inference,
+        pip_result = runner.run_pip(
+            runner.layout.inference_python_exe,
             "install",
-            str(wheel),
+            str(wheel_path),
             "--no-deps",
             "--force-reinstall",
         )
-        if not result.is_ok:
-            return result
+        if not pip_result.is_ok:
+            return pip_result
+
         runtime_started = True
-        result = runtime.deploy(runner, stage)
-        if not result.is_ok:
-            return result
-        result = runtime.verify(runner)
-        if not result.is_ok:
-            return result
-        success = True
+        deploy_result = runtime.deploy(runner, staged_runtime)
+        if not deploy_result.is_ok:
+            return deploy_result
+
+        # 正常启动解释器并成功创建 Builder，才算部署完成。
+        verify_result = runtime.verify(runner)
+        if not verify_result.is_ok:
+            return verify_result
+        install_complete = True
         return ok()
     finally:
-        # Keep the original exception/result, including KeyboardInterrupt.
         try:
-            if not success and runtime_started:
-                cleanup = runtime.remove(runner)
-                if not cleanup.is_ok:
-                    runner.notify("cleanup", failure=cleanup)
-            if not success and wheel_started:
-                cleanup = runner.uninstall(("tensorrt",))
-                if not cleanup.is_ok:
-                    runner.notify("cleanup", failure=cleanup)
+            if not install_complete:
+                _cleanup_failed_install(
+                    runner,
+                    wheel_started=wheel_started,
+                    runtime_started=runtime_started,
+                )
         finally:
-            cleanup = runtime.remove_tree(temp)
-            if not cleanup.is_ok:
-                runner.notify("cleanup", failure=cleanup)
+            # 即使清理已装组件时再次发生异常，也要尝试删除下载目录。
+            cleanup_result = runtime.remove_tree(temp_dir)
+            if not cleanup_result.is_ok:
+                runner.notify("cleanup", failure=cleanup_result)

@@ -16,6 +16,8 @@ from .packages.requirements import (
 
 @dataclass(frozen=True)
 class Plan:
+    """main 和 inference 分别是两套解释器的安装步骤，空元组表示跳过。"""
+
     mirrors: bool
     main: tuple[Install, ...]
     inference: tuple[Install, ...]
@@ -23,26 +25,33 @@ class Plan:
     uninstall: tuple[str, ...] = ()
 
     @property
-    def legacy(self):
+    def legacy(self) -> bool:
         return self.choice == Choice(Backend.TRT, Build.CU118)
 
     @property
-    def dml(self):
+    def dml(self) -> bool:
         return self.choice is not None and self.choice.backend == Backend.DML
 
     @property
-    def include_preferences(self):
+    def include_preferences(self) -> bool:
+        # 只有重装后端会先卸载旧包，此时不覆盖用户的语言和编码器。
         return not self.uninstall
 
 
 def make_plan(
-    edition: str, action: str, mirrors: bool, choice: Choice | None
+    edition: str, action: str | None, mirrors: bool, choice: Choice | None
 ) -> OpResult[Plan]:
+    """只根据用户选择安排步骤。真正执行前再检查文件和解释器。"""
     edition_key = edition.lower()
-    lite = edition_key == "lite"
-    main = (Install(MAIN if lite else (*MAIN, OPENCV)), Install((ELA,), "ela"))
-    if lite:
-        return ok(Plan(mirrors, main, (), None))
+    install_ela = Install(packages=(ELA,), source="ela")
+
+    # Lite 即使收到 reinstall 参数，也只安装主环境和本地 Ela。
+    if edition_key == "lite":
+        main_steps = (Install(MAIN), install_ela)
+        plan = Plan(mirrors=mirrors, main=main_steps, inference=(), choice=None)
+        return ok(plan)
+
+    # Full 必须先选定后端及其对应的依赖组合。
     if (
         edition_key != "full"
         or action not in ("install", "reinstall")
@@ -55,18 +64,28 @@ def make_plan(
             code="invalid_plan",
             error_raw=(edition, action, choice),
         )
-    cuda = choice.backend in (Backend.TRT, Backend.CUDA)
-    if cuda != (choice.build in (Build.CU118, Build.CU130)):
+
+    requires_cuda = choice.backend in (Backend.TRT, Backend.CUDA)
+    is_cuda_build = choice.build in (Build.CU118, Build.CU130)
+    if requires_cuda != is_cuda_build:
         return err(
             "Incompatible backend and build", code="invalid_plan", error_raw=choice
         )
-    reinstall = action == "reinstall"
-    return ok(
-        Plan(
-            mirrors,
-            () if reinstall else main,
-            inference_packages(choice),
-            choice,
-            REMOVE if reinstall else (),
-        )
+
+    if action == "reinstall":
+        # 只替换推理环境中的后端，主程序依赖保持原样。
+        main_steps = ()
+        packages_to_remove = REMOVE
+    else:
+        main_packages = (*MAIN, OPENCV)
+        main_steps = (Install(main_packages), install_ela)
+        packages_to_remove = ()
+
+    plan = Plan(
+        mirrors=mirrors,
+        main=main_steps,
+        inference=inference_packages(choice),
+        choice=choice,
+        uninstall=packages_to_remove,
     )
+    return ok(plan)

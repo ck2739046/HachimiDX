@@ -1,4 +1,4 @@
-"""本模块在后台按行读屏幕缓冲区，把"光标已经离开"的行落进 log"""
+"""后台跟随 Windows 控制台的屏幕缓冲区，将已经稳定的行写入安装日志。"""
 
 import ctypes
 import os
@@ -162,7 +162,7 @@ class ConsoleJournal:
         self._handle = stdout_handle
         return True
 
-    def _screen_info(self):
+    def _screen_info(self) -> _SCREEN_BUFFER_INFO | None:
         info = _SCREEN_BUFFER_INFO()
         if not self._k32.GetConsoleScreenBufferInfo(self._handle, ctypes.byref(info)):
             return None
@@ -173,26 +173,26 @@ class ConsoleJournal:
             self._cell = ctypes.create_unicode_buffer(self._width)
         return info
 
-    def _needs_growth(self, info) -> bool:
+    def _needs_growth(self, info: _SCREEN_BUFFER_INFO) -> bool:
         height = info.dwSize.Y
         if height >= _MAX_BUFFER_HEIGHT:
             return False
-        return not (
-            height >= _MIN_BUFFER_HEIGHT
-            and height - info.dwCursorPosition.Y > _GROW_MARGIN
-        )
+        if height < _MIN_BUFFER_HEIGHT:
+            return True
 
-    def _grow_buffer(self, info) -> bool:
+        # 只在光标接近底部时继续扩容，为下一批输出留出空间。
+        remaining_rows = height - info.dwCursorPosition.Y
+        return remaining_rows <= _GROW_MARGIN
+
+    def _grow_buffer(self, info: _SCREEN_BUFFER_INFO) -> bool:
         """给缓冲区留出回滚空间，让光标始终远离缓冲区底部。"""
-        target = min(
-            max(_MIN_BUFFER_HEIGHT, info.dwSize.Y + _BUFFER_GROWTH), _MAX_BUFFER_HEIGHT
-        )
+        requested_height = info.dwSize.Y + _BUFFER_GROWTH
+        target_height = max(_MIN_BUFFER_HEIGHT, requested_height)
+        target_height = min(target_height, _MAX_BUFFER_HEIGHT)
+        new_size = _COORD(info.dwSize.X, target_height)
         # 加高失败会让输出滚出缓冲区、日志静默丢行，所以必须把结果报上去
-        return bool(
-            self._k32.SetConsoleScreenBufferSize(
-                self._handle, _COORD(info.dwSize.X, target)
-            )
-        )
+        resized = self._k32.SetConsoleScreenBufferSize(self._handle, new_size)
+        return bool(resized)
 
     def _read_row(self, row: int) -> str:
         ok = self._k32.ReadConsoleOutputCharacterW(
@@ -217,14 +217,23 @@ class ConsoleJournal:
             self._grow_buffer(info)
         cursor = info.dwCursorPosition.Y
 
-        limit = cursor + 1 if final else cursor - _HOLD_ROWS
+        # limit 是未包含的上界。收尾时连光标所在行也要写，轮询时保留进度区。
+        if final:
+            limit = cursor + 1
+        else:
+            limit = cursor - _HOLD_ROWS
         if limit <= self._next_row:
             return
 
         # 超过窗口宽度的行会被控制台折成多行，日志按屏幕所见记录（控制台不暴露
         # "折行"标志，靠行宽猜会把 rich 那种刚好填满整行的进度条误判成折行）
-        rows = [self._read_row(row) for row in range(self._next_row, limit)]
-        self._log.write("".join(row + "\n" for row in rows))
+        lines = []
+        for row_number in range(self._next_row, limit):
+            line = self._read_row(row_number)
+            lines.append(line + "\n")
+
+        # 整批读取成功再写入，避免中途读屏失败时重复写入前几行。
+        self._log.write("".join(lines))
         self._log.flush()
         self._next_row = limit
 
@@ -234,5 +243,6 @@ class ConsoleJournal:
                 with self._lock:
                     self._drain()
             except (OSError, ValueError) as exc:
+                # 由主线程的 finish() 报告后台错误，保留原始异常。
                 self._failure = exc
                 return

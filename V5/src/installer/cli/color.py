@@ -4,7 +4,7 @@ ANSI 彩色文本辅助。
 颜色属于展示层，只在打印点包装，不写入 i18n 字符串。
 """
 
-# 这些不是公共变量
+# 每段着色文字都要以 RESET 结束，避免后续 pip 输出沿用上一个颜色。
 
 RESET = "\x1b[0m"
 REVERSE = "\x1b[7m"
@@ -42,4 +42,5 @@ def reverse(s: str) -> str:
 
 def note_on_hint(hint_colored: str, note: str) -> str:
     """把默认提示追加到提示行末尾（上一行），避免默认提示另起一行"""
+    # 光标上移一行并回到行首，重写提示后清除行尾残留字符。
     return f"\x1b[1A\r{hint_colored}{note}\x1b[K"

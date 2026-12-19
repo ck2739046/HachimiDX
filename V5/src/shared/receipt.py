@@ -56,14 +56,17 @@ class InstallReceipt:
 
 
 def _validate(data: dict) -> OpResult[InstallReceipt]:
-    stamp = data.get("created_at")
+    created_at = data.get("created_at")
     try:
         # 校验 created_at 是否为带时区的 ISO 格式时间戳
-        if not isinstance(stamp, str) or datetime.fromisoformat(stamp).tzinfo is None:
+        if (
+            not isinstance(created_at, str)
+            or datetime.fromisoformat(created_at).tzinfo is None
+        ):
             return err(
                 "Expected a timestamp with time zone",
                 code="receipt_invalid",
-                error_raw=stamp,
+                error_raw=created_at,
             )
 
         #  筛选传入数据的 keys, 仅保留那些在 _SETTINGS 中定义的键
@@ -77,7 +80,8 @@ def _validate(data: dict) -> OpResult[InstallReceipt]:
                 # 尝试将其转换为相应的枚举类型
                 patch[key] = enum_type(value)
 
-        return ok(InstallReceipt(stamp, **patch))
+        receipt = InstallReceipt(created_at=created_at, **patch)
+        return ok(receipt)
     except (ValueError, TypeError) as exc:
         return err(
             "Invalid installation receipt", code="receipt_invalid", error_raw=exc
@@ -86,7 +90,8 @@ def _validate(data: dict) -> OpResult[InstallReceipt]:
 
 def read_receipt(path: Path) -> OpResult[InstallReceipt | None]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        content = path.read_text(encoding="utf-8")
+        data = json.loads(content)
     except FileNotFoundError:
         # 没有 receipt 是正常的
         # installer 生成的 receipt 被 app 消费后就会被删除
@@ -108,30 +113,34 @@ def read_receipt(path: Path) -> OpResult[InstallReceipt | None]:
 
 def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
     # 转成 dict 供 json.dump() 使用
-    data = {"created_at": receipt.created_at, **receipt.settings_patch()}
-    # 写入文件前先校验一下
+    data = {"created_at": receipt.created_at}
+    data.update(receipt.settings_patch())
+
+    # 先验证内容，再创建临时文件。
     validated: OpResult[InstallReceipt] = _validate(data)
     if not validated.is_ok:
         return validated
-    # 通过校验，开始写入文件
+
+    # 临时文件和正式文件在同一磁盘。写完、同步并关闭句柄后才能原子替换。
     temp = path.parent / "temp"
     draft = None
     try:
         temp.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(
             "w", encoding="utf-8", dir=temp, delete=False
-        ) as f:
-            draft = Path(f.name)
-            json.dump(data, f, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
+        ) as draft_file:
+            draft = Path(draft_file.name)
+            json.dump(data, draft_file, indent=2)
+            draft_file.flush()
+            os.fsync(draft_file.fileno())
         os.replace(draft, path)
         return ok()
     except OSError as exc:
         failure = err(
             f"Cannot write {path}", code="receipt_write", path=path, error_raw=exc
         )
-        if draft:
+        # 写入失败时只清理本次草稿，保留上次成功安装的记录。
+        if draft is not None:
             try:
                 draft.unlink(missing_ok=True)
             except OSError as cleanup:

@@ -9,12 +9,15 @@ MIN_MIB = 2.8 * 1024
 
 def tensorrt(gpu: GPU) -> Candidate:
     candidate = cuda(gpu, minimum=(6, 0))
-    if candidate.reason:
+    if candidate.reason is not None:
         return candidate
+
+    # TensorRT 额外要求显存达标。显存未知时 ONNX CUDA 仍有可能可用。
     if gpu.vram_mib is None:
-        return Candidate(gpu.name, None, Issue("unknown_specs"), gpu)
-    if gpu.vram_mib < MIN_MIB:
-        return Candidate(
-            gpu.name, None, Issue("low_memory", params={"mib": gpu.vram_mib}), gpu
-        )
-    return candidate
+        reason = Issue("unknown_specs")
+    elif gpu.vram_mib < MIN_MIB:
+        reason = Issue("low_memory", params={"mib": gpu.vram_mib})
+    else:
+        return candidate
+
+    return Candidate(gpu.name, build=None, reason=reason, gpu=gpu)

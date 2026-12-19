@@ -1,11 +1,12 @@
-"""Process boundary for driver calls. A crash or hang affects only this API."""
+"""原生探测子进程。标准输出只写一份 JSON，由安装器检查退出码并解析。"""
 
 import json
 import sys
 from dataclasses import asdict
 
 
-def main(api):
+def main(api: str) -> int:
+    # 按需加载对应模块，避免另一个 API 的加载错误干扰本次检测。
     try:
         if api == "d3d12":
             from . import d3d12 as module
@@ -17,7 +18,9 @@ def main(api):
     except (ImportError, OSError, RuntimeError, AttributeError) as exc:
         print(json.dumps({"api": api, "error": repr(exc)}))
         return 1
-    print(json.dumps([asdict(device) for device in devices]))
+
+    rows = [asdict(device) for device in devices]
+    print(json.dumps(rows))
     return 0
 
 

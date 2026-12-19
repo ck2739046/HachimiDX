@@ -1,5 +1,8 @@
+"""通过 DXGI 枚举硬件适配器，逐个测试 Direct3D 12 功能级别 12_0。"""
+
 import ctypes
 import uuid
+from collections.abc import Callable
 from ctypes import wintypes
 
 from .probe_types import Device
@@ -10,6 +13,11 @@ DXGI_ERROR_NOT_FOUND = 0x887A0002
 LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800
 
 HRESULT = ctypes.c_long
+
+# Windows SDK 中的 COM 虚表槽位，包含继承自父接口的方法，索引从 0 开始。
+_IUNKNOWN_RELEASE = 2
+_IDXGI_ADAPTER1_GET_DESC1 = 10
+_IDXGI_FACTORY1_ENUM_ADAPTERS1 = 12
 
 
 class _GUID(ctypes.Structure):
@@ -40,6 +48,7 @@ IID_ID3D12Device = _GUID.from_buffer_copy(
 
 
 def _hresult_code(result: int) -> int:
+    # HRESULT 以有符号整数返回，比较 DXGI 十六进制常量时按无符号值解释。
     return ctypes.c_uint32(result).value
 
 
@@ -47,7 +56,8 @@ def _failed(result: int) -> bool:
     return result < 0
 
 
-def _get_com_method(instance, index: int, restype, *argtypes):
+def _get_com_method(instance, index: int, restype, *argtypes) -> Callable:
+    # COM 对象的首个指针指向虚表。用接口声明的参数类型包装方法地址。
     vtable = ctypes.cast(
         instance,
         ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)),
@@ -62,7 +72,7 @@ def _get_com_method(instance, index: int, restype, *argtypes):
 def _release_com_object(instance: ctypes.c_void_p) -> None:
     if not instance:
         return
-    release = _get_com_method(instance, 2, wintypes.ULONG)
+    release = _get_com_method(instance, _IUNKNOWN_RELEASE, wintypes.ULONG)
     release(instance)
     instance.value = None
 
@@ -99,7 +109,7 @@ def _create_dxgi_factory(dxgi) -> ctypes.c_void_p:
 def _get_adapter_desc(adapter: ctypes.c_void_p) -> _DXGI_ADAPTER_DESC1:
     get_desc1 = _get_com_method(
         adapter,
-        10,
+        _IDXGI_ADAPTER1_GET_DESC1,
         HRESULT,
         ctypes.POINTER(_DXGI_ADAPTER_DESC1),
     )
@@ -113,6 +123,7 @@ def _get_adapter_desc(adapter: ctypes.c_void_p) -> _DXGI_ADAPTER_DESC1:
 
 
 def _supports_d3d12(d3d12, adapter: ctypes.c_void_p) -> bool:
+    # 输出指针传空时只检查支持情况。成功可返回 S_FALSE (1)，不能只判断等于 0。
     result = d3d12.D3D12CreateDevice(
         adapter,
         D3D_FEATURE_LEVEL_12_0,
@@ -127,7 +138,7 @@ def _enumerate_d3d12_gpus(dxgi, d3d12) -> list[Device]:
     try:
         enum_adapters1 = _get_com_method(
             factory,
-            12,
+            _IDXGI_FACTORY1_ENUM_ADAPTERS1,
             HRESULT,
             wintypes.UINT,
             ctypes.POINTER(ctypes.c_void_p),
@@ -138,6 +149,7 @@ def _enumerate_d3d12_gpus(dxgi, d3d12) -> list[Device]:
         while True:
             adapter = ctypes.c_void_p()
             result = enum_adapters1(factory, index, ctypes.byref(adapter))
+            # NOT_FOUND 是正常的枚举结束标志，第一项就返回它表示没有适配器。
             if _hresult_code(result) == DXGI_ERROR_NOT_FOUND:
                 break
             if _failed(result) or not adapter:
@@ -153,8 +165,10 @@ def _enumerate_d3d12_gpus(dxgi, d3d12) -> list[Device]:
                     continue
 
                 gpu_name = desc.Description.rstrip("\0")
-                gpus.append(Device(gpu_name, _supports_d3d12(d3d12, adapter)))
+                supported = _supports_d3d12(d3d12, adapter)
+                gpus.append(Device(name=gpu_name, supported=supported))
             finally:
+                # 即使跳过软件适配器，也要归还本次枚举取得的引用。
                 _release_com_object(adapter)
 
         return gpus

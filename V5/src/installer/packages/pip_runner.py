@@ -1,7 +1,7 @@
 import json
 import os
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +25,17 @@ TORCH_MIRRORS = (
     ("-f", "https://mirrors.aliyun.com/pytorch-wheels/"),
     ("-i", "https://download.pytorch.org/whl/"),
 )
+
+# 下面两段代码在目标解释器里运行。标准输出只写 JSON，交给 query() 解析。
+PYTHON_VERSION = """
+import json
+import sys
+import pip
+
+version = list(sys.version_info[:2])
+print(json.dumps(version))
+"""
+
 DISTRIBUTIONS = """
 import importlib.metadata as md
 import json
@@ -45,16 +56,20 @@ def _normalize_package_name(name: str) -> str:
     return name.strip().lower().replace("_", "-")
 
 
-def portable_env(layout: Layout):
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if not key.upper().startswith(("PIP_", "PYTHON"))
-    }
+def portable_env(layout: Layout) -> dict[str, str]:
+    """只修改子进程的环境，避免系统设置影响目标解释器和 pip 下载源。"""
+    env = {}
+    for key, value in os.environ.items():
+        if key.upper().startswith(("PIP_", "PYTHON")):
+            continue
+        env[key] = value
+
+    # 临时文件留在软件目录。pip 缓存由目标解释器的 sitecustomize.py 指定。
+    temp_dir = str(layout.temp)
     env.update(
-        TEMP=str(layout.temp),
-        TMP=str(layout.temp),
-        TMPDIR=str(layout.temp),
+        TEMP=temp_dir,
+        TMP=temp_dir,
+        TMPDIR=temp_dir,
         PYTHONNOUSERSITE="1",
         PYTHONUTF8="1",
         PIP_CONFIG_FILE=os.devnull,
@@ -70,7 +85,8 @@ class Runner:
     enable_mirrors: bool
     notify: Callable
 
-    def query(self, exe: Path, script: str, timeout=30) -> OpResult:
+    def query(self, exe: Path, script: str, timeout: int = 30) -> OpResult[object]:
+        """在指定环境中查询信息，具体返回值的类型由调用者校验。"""
         cmd = [str(exe), "-c", script]
         try:
             proc = subprocess.run(
@@ -85,22 +101,23 @@ class Runner:
             return err(
                 "Python query failed", code="query", path=exe, error_raw=(cmd, exc)
             )
-        if proc.returncode == 0:
-            try:
-                return ok(json.loads(proc.stdout))
-            except ValueError as exc:
-                return err(
-                    "Invalid Python output",
-                    code="query",
-                    path=exe,
-                    error_raw=(proc, exc),
-                )
-        return err("Python query failed", code="query", path=exe, error_raw=proc)
+        if proc.returncode != 0:
+            return err("Python query failed", code="query", path=exe, error_raw=proc)
 
-    def check_python(self, exe: Path, minor: int) -> OpResult:
-        result = self.query(
-            exe, "import sys,json,pip; print(json.dumps(list(sys.version_info[:2])))"
-        )
+        try:
+            data = json.loads(proc.stdout)
+        except ValueError as exc:
+            return err(
+                "Invalid Python output",
+                code="query",
+                path=exe,
+                error_raw=(proc, exc),
+            )
+        return ok(data)
+
+    def check_python(self, exe: Path, minor: int) -> OpResult[None]:
+        # 同时确认 pip 可以导入，避免清理旧后端后才发现解释器不可用。
+        result = self.query(exe, PYTHON_VERSION)
         if not result.is_ok:
             return result
         if result.value != [3, minor]:
@@ -115,9 +132,10 @@ class Runner:
 
     def run_pip(self, exe: Path, *args: str) -> OpResult[None]:
         cmd = [str(exe), "-m", "pip", *args]
-        self.notify("command", cmd=subprocess.list2cmdline(cmd))
+        display_command = subprocess.list2cmdline(cmd)
+        self.notify("command", cmd=display_command)
         try:
-            # Inherit real console handles for pip's live progress and the screen journal.
+            # pip 直接使用控制台，保留实时进度，跟屏日志也能记录原始输出。
             proc = subprocess.run(
                 cmd, check=False, cwd=self.layout.root, env=portable_env(self.layout)
             )
@@ -126,25 +144,24 @@ class Runner:
                 "Cannot run pip", code="pip_failed", path=exe, error_raw=(cmd, exc)
             )
         self.notify("exit_code", status=proc.returncode)
-        if proc.returncode:
+        if proc.returncode != 0:
             return err("pip failed", code="pip_failed", path=exe, error_raw=proc)
         return ok()
 
     def install(self, exe: Path, step: Install, *flags: str) -> OpResult[None]:
 
-        # 特例: elawidgettools 从本地安装
+        # 特例: Ela 使用本地 wheel 安装, --no-index 禁止联网补依赖或切换镜像
         if step.source == "ela":
-            path = self.layout.assets / step.packages[0]
-            return self.run_pip(
-                exe, "install", "--no-index", str(path)
-            )  # no-index 避免 pip 去 PyPI 查询依赖
+            wheel_path = self.layout.assets / step.packages[0]
+            return self.run_pip(exe, "install", "--no-index", str(wheel_path))
 
         sources = PYPI_MIRRORS
 
-        # 特例: torch 需要指定额外的源
+        # 特例: Torch 使用独立的 wheel 索引
         if step.source == "torch":
             # 获取具体 build: cpu/cu118/cu130
-            build = step.packages[0].split("+")[1]
+            torch_package = step.packages[0]
+            build = torch_package.split("+")[1]
             # 将 build 拼接到镜像源的 URL 上
             sources = tuple((key, url + build) for key, url in TORCH_MIRRORS)
 
@@ -179,18 +196,20 @@ class Runner:
                 self.notify("diagnostic", failure=result)
         return result
 
-    def uninstall(self, packages) -> OpResult[None]:
-        return self.run_pip(self.layout.inference, "uninstall", "-y", *packages)
+    def uninstall(self, packages: Iterable[str]) -> OpResult[None]:
+        return self.run_pip(
+            self.layout.inference_python_exe, "uninstall", "-y", *packages
+        )
 
     def get_installed_pkgs(self) -> OpResult[set[str]]:
         # 获取已安装的包列表
-        result = self.query(self.layout.inference, DISTRIBUTIONS)
+        result = self.query(self.layout.inference_python_exe, DISTRIBUTIONS)
         if not result.is_ok:
             return result
         installed_pkg_list = result.value
         # 校验返回值类型，确保是字符串列表
         if not isinstance(installed_pkg_list, list) or not all(
-            isinstance(p, str) for p in installed_pkg_list
+            isinstance(name, str) for name in installed_pkg_list
         ):
             return err(
                 "Invalid package metadata",
@@ -243,4 +262,4 @@ class Runner:
                     error_raw=remaining,
                 )
         # 正常安装目标包
-        return self.install(self.layout.inference, step)
+        return self.install(self.layout.inference_python_exe, step)

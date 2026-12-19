@@ -5,31 +5,48 @@ from ..hardware.probe_types import Device
 from .models import Build, Candidate
 
 
-def version_text(value, *, driver=False):
+def version_text(value: tuple[int, int] | None, *, driver: bool = False) -> str:
     if value is None:
         return "N/A"
-    return f"{value[0]}.{value[1]:02}" if driver else f"{value[0]}.{value[1]}"
+
+    # 驱动 (520, 6) 显示为 520.06，计算能力 (6, 1) 显示为 6.1。
+    major, minor = value
+    if driver:
+        return f"{major}.{minor:02}"
+    return f"{major}.{minor}"
 
 
-def cuda(gpu: GPU, minimum=(5, 0)) -> Candidate:
-    def reject(code, **params):
-        return Candidate(gpu.name, None, Issue(code, params=params), gpu)
+def cuda(gpu: GPU, minimum: tuple[int, int] = (5, 0)) -> Candidate:
+    """ONNX CUDA 和 TensorRT 共用驱动判断，各自传入最低计算能力。"""
+
+    def reject(code: str, **params) -> Candidate:
+        reason = Issue(code, params=params)
+        return Candidate(gpu.name, build=None, reason=reason, gpu=gpu)
 
     if gpu.sm is None:
         return reject("unknown_specs")
     if gpu.sm < minimum:
         return reject("low_sm", minimum=version_text(minimum))
-    build, required = (
-        (Build.CU130, (580, 65)) if gpu.sm >= (7, 5) else (Build.CU118, (520, 6))
-    )
+
+    # 先按计算能力选定唯一的构建。驱动过旧时提示升级，不能退回低档构建。
+    if gpu.sm >= (7, 5):
+        build = Build.CU130
+        minimum_driver = (580, 65)
+    else:
+        build = Build.CU118
+        minimum_driver = (520, 6)
+
     if gpu.driver is None:
         return reject("unknown_specs")
-    if gpu.driver < required:
-        return reject("low_driver", minimum=version_text(required, driver=True))
-    return Candidate(gpu.name, build, gpu=gpu)
+    if gpu.driver < minimum_driver:
+        required_version = version_text(minimum_driver, driver=True)
+        return reject("low_driver", minimum=required_version)
+
+    return Candidate(gpu.name, build=build, gpu=gpu)
 
 
 def directml(device: Device) -> Candidate:
-    if device.supported:
-        return Candidate(device.name, Build.CPU)
-    return Candidate(device.name, None, Issue("low_d3d"))
+    # DirectML 依赖 D3D12，安装时不需要 CUDA 版 Torch。
+    if not device.supported:
+        return Candidate(device.name, build=None, reason=Issue("low_d3d"))
+    return Candidate(device.name, build=Build.CPU)

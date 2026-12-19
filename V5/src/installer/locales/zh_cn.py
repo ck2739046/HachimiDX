@@ -1,4 +1,5 @@
 TEXT = {
+    # 通用菜单和双语提示
     "language": "请选择语言",
     "zh": "简体中文",
     "en": "英语",
@@ -8,6 +9,7 @@ TEXT = {
     "prompt": "请输入",
     "invalid": "输入无效，请重新输入。",
     "selected": "默认选择「{option}」。",
+    # 安装操作与启动确认
     "pypi_mirrors": "是否启用 PyPI 镜像加速下载？仅在中国大陆推荐启用。",
     "yes": "是",
     "no": "否",
@@ -19,6 +21,7 @@ TEXT = {
     "launch_failed": "无法启动 {path}。",
     "launching": "正在启动 HachimiDX…",
     "edition": "HachimiDX {version} · {edition}",
+    # 后端检测摘要与逐卡判定
     "detecting": "正在检测推理后端和显卡…",
     "summary": "推理后端检测结果",
     "backend": "请选择要安装的推理后端",
@@ -35,6 +38,7 @@ TEXT = {
     "low_d3d": "需要 Direct3D 12 功能级别 12_0。",
     "no_compute": "没有可用的 Vulkan 计算队列。",
     "probe_failed": "{api} 探测失败。",
+    # 安装步骤、工具升级与交接
     "upgrade": "正在为 {path} 升级 pip 和 wheel…",
     "upgrade_warning": "升级 pip 和 wheel 失败，将继续安装。",
     "removing": "正在恢复 DML 原件并卸载旧推理后端…",
@@ -46,12 +50,14 @@ TEXT = {
     "encoder_warning": "视频编码器检测失败，保留原设置。",
     "receipt_warning": "依赖安装成功，但安装设置未能交接给主程序。",
     "done": "安装完成。",
+    # pip 命令和下载进度
     "command": "{cmd}",
     "exit_code": "返回码 {status}",
     "retry": "正在切换下载源并重试 {url}",
     "download": "正在从 NVIDIA 下载 {url}",
     "downloaded": "已下载 {size:.1f} MiB",
     "of_total": " / {total:.1f} MiB（{percent:.1f}%）",
+    # 错误诊断与收尾提示；除 log、interrupted、warning 外对应 Issue.code
     "version": "无法读取或校验版本文件 {path}。",
     "missing": "缺少文件 {path}。",
     "invalid_plan": "后端与依赖组合无效。",

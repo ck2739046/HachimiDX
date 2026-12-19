@@ -8,6 +8,8 @@ from ..hardware.nvidia import GPU
 
 
 class Build(StrEnum):
+    """Torch 和 TorchVision 的构建后缀。DML 和 NCNN 也使用 CPU 版 Torch。"""
+
     CPU = "cpu"
     CU118 = "cu118"
     CU130 = "cu130"
@@ -15,28 +17,41 @@ class Build(StrEnum):
 
 @dataclass(frozen=True)
 class Choice:
+    """用户选择的安装组合。安装时不绑定具体显卡。"""
+
     backend: Backend
     build: Build
 
 
 @dataclass(frozen=True)
 class Candidate:
+    """一台设备的判定结果。不可用时 build 为 None，reason 说明原因。"""
+
     name: str
     build: Build | None
     reason: Issue | None = None
+    # 只有 NVIDIA 探测会提供计算能力、驱动和显存。
     gpu: GPU | None = None
 
 
 @dataclass(frozen=True)
 class Report:
+    """一个后端的所有设备。探测失败和成功但没有设备要分别展示。"""
+
     backend: Backend
     devices: tuple[Candidate, ...]
     failure: OpResult | None = None
 
     @property
     def groups(self) -> dict[Build, list[Candidate]]:
+        """只对可用设备分组，按第一次出现的顺序列出各组。"""
         groups = {}
         for device in self.devices:
-            if device.build is not None:
-                groups.setdefault(device.build, []).append(device)
+            build = device.build
+            if build is None:
+                continue
+
+            if build not in groups:
+                groups[build] = []
+            groups[build].append(device)
         return groups
