@@ -235,5 +235,5 @@ class Console:
         return select(self, reports)
 
     def ask_open_app(self) -> bool:
-        # 用户选择退出，也返回 False
+        # 安装已经完成，选 0 和选“否”都表示不启动主程序。
         return bool(self._yes_no("launch"))

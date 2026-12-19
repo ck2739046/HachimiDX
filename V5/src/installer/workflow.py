@@ -149,8 +149,14 @@ def _upgrade_tools(runner: Runner, is_lite: bool) -> None:
             runner.notify("upgrade_warning", failure=result)
 
 
-def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool]:
-    """成功且用户选择立即启动时返回 ok(True)。取消和安装后不启动均返回 ok(False)。"""
+def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | None]:
+    """
+    执行安装流程
+    ok(True):  安装成功，启动 HachimiDX
+    ok(False): 安装成功，不启动 HachimiDX
+    ok(None):  安装中断，用户在菜单选择退出，或重装二次确认时选取消
+    err():     安装失败
+    """
 
     # 打印 banner
     ui.banner(layout.assets / "HachimiDX_Banner.txt")
@@ -158,7 +164,7 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool]:
     # 询问语言
     language = ui.ask_language()
     if language is None:  # 用户选择了 exit
-        return ok(False)
+        return ok()
 
     # 读取软件版本信息
     # lite/full 的安装流程不一样
@@ -171,7 +177,7 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool]:
     # 询问是否启用下载镜像源
     enable_mirrors = ui.ask_enable_mirrors()
     if enable_mirrors is None:  # 用户选择了 exit
-        return ok(False)
+        return ok()
 
     # 创建临时目录
     try:
@@ -190,12 +196,12 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool]:
         if action not in ("install", "reinstall"):
             action = ui.ask_action()
             if action is None:  # 用户选择了 exit
-                return ok(False)
+                return ok()
 
         # reinstall 操作需要额外确认
         if action == "reinstall":  # noqa: SIM102
             if not ui.ask_confirm():  # 用户选择了 exit
-                return ok(False)
+                return ok()
 
         # 提前探测各推理后端的硬件可用性
         ui.notify("detecting")
@@ -206,7 +212,7 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool]:
         # 选择推理后端
         choice = ui.ask_backend(reports)
         if choice is None:  # 用户选择了 exit
-            return ok(False)
+            return ok()
 
     # 所有选择都已确定，生成安装计划
     plan_result = make_plan(app_info.edition, action, enable_mirrors, choice)
