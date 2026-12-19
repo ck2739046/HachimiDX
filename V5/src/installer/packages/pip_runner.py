@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -130,15 +131,30 @@ class Runner:
             )
         return ok()
 
+    def _forward_pip_stderr(self, read_fd: int) -> None:
+        with os.fdopen(read_fd, encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                self.notify("pip_stderr", line=line)
+
     def run_pip(self, exe: Path, *args: str) -> OpResult[None]:
         cmd = [str(exe), "-m", "pip", *args]
         display_command = subprocess.list2cmdline(cmd)
         self.notify("command", cmd=display_command)
         try:
-            # pip 直接使用控制台，保留实时进度，跟屏日志也能记录原始输出。
-            proc = subprocess.run(
-                cmd, check=False, cwd=self.layout.root, env=portable_env(self.layout)
-            )
+            # stdout 直连控制台，保留 pip 的实时进度。单独转发 stderr，
+            # 让 CLI 在错误前分段，Ctrl+C 时也要读完 pip 最后的取消提示。
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                read_fd, write_fd = os.pipe()
+                with os.fdopen(write_fd, "wb") as stderr:
+                    reader = pool.submit(self._forward_pip_stderr, read_fd)
+                    proc = subprocess.run(
+                        cmd,
+                        check=False,
+                        cwd=self.layout.root,
+                        env=portable_env(self.layout),
+                        stderr=stderr,
+                    )
+                reader.result()
         except OSError as exc:
             return err(
                 "Cannot run pip", code="pip_failed", path=exe, error_raw=(cmd, exc)

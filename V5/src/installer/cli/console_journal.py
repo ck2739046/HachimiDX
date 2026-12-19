@@ -82,6 +82,8 @@ class ConsoleJournal:
         info = self._screen_info()
         if info is None:
             raise RuntimeError("无法读取控制台屏幕缓冲区，安装日志不可用。")
+        # 打开日志会清空上一次的内容。先确认当前窗口确实可读。
+        self._read_row(info.dwCursorPosition.Y)
         if self._needs_growth(info) and not self._grow_buffer(info):
             raise RuntimeError(
                 "无法扩大控制台屏幕缓冲区，安装日志会丢行；请把窗口放在前台并重新运行。"
@@ -212,7 +214,11 @@ class ConsoleJournal:
             ctypes.byref(self._read),
         )
         if not ok:
-            raise OSError("ReadConsoleOutputCharacterW failed")
+            code = ctypes.get_last_error()
+            reason = ctypes.FormatError(code).strip()
+            raise ctypes.WinError(
+                code, f"ReadConsoleOutputCharacterW row={row}: {reason}"
+            )
         # 没写过的单元格可能是 \x00，先当空格再清尾
         return self._cell[: self._read.value].replace("\x00", " ").rstrip()
 
