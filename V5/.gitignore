@@ -11,6 +11,9 @@ data/
 test/
 v5_docs/
 
+src/installer/packages/dml/modified/
+src/installer/packages/dml/original/
+
 src/assets/
 
 src/for_release_only/

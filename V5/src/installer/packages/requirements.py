@@ -25,7 +25,7 @@ ELA = (
 
 # 推理环境使用 Python 3.11，各后端共用下列包。
 COMMON = (
-    "ultralytics==8.4.240",
+    "ultralytics==8.4.249",
     "onnx==1.17.0",
     "onnxslim==0.1.95",
     "lap==0.5.14",
