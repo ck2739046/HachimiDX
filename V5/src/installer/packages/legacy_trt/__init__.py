@@ -25,7 +25,7 @@ def install(runner: Runner) -> OpResult:
             return result
         wheel, stage = result.value
         wheel_started = True
-        result = runner.pip(
+        result = runner.run_pip(
             runner.layout.inference,
             "install",
             str(wheel),

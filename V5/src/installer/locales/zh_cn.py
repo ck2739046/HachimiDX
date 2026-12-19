@@ -8,7 +8,7 @@ TEXT = {
     "prompt": "请输入",
     "invalid": "输入无效，请重新输入。",
     "selected": "默认选择「{option}」。",
-    "mirrors": "是否启用 PyPI 镜像加速下载？仅在中国大陆推荐启用。",
+    "pypi_mirrors": "是否启用 PyPI 镜像加速下载？仅在中国大陆推荐启用。",
     "yes": "是",
     "no": "否",
     "action": "请选择操作",

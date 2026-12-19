@@ -17,22 +17,24 @@ def detect_encoder(ffmpeg: Path, sample: Path) -> OpResult[Encoder]:
         (Encoder.INTEL, "h264_qsv"),
         (Encoder.CPU, "libx264"),
     ):
+        # fmt: off
         cmd = [
             str(ffmpeg),
             "-nostdin",
             "-hide_banner",
-            "-loglevel",
-            "error",
-            "-i",
-            str(sample),
-            "-t",
-            "1",
-            "-c:v",
-            codec,
-            "-f",
-            "null",
+            "-loglevel", "error",
+            # input
+            "-i", str(sample),
+            # encode 1 sec
+            "-t", "1",
+            # encoder
+            "-c:v", codec,
+            # output to null
+            "-f", "null",
+            # output path placeholder
             "-",
         ]
+        # fmt: on
         try:
             result = subprocess.run(cmd, check=False, capture_output=True, timeout=20)
         except (OSError, subprocess.TimeoutExpired) as exc:

@@ -17,9 +17,11 @@ class Console:
     def tr(self, key, **params):
         if key not in self.text:
             print(yellow(f"[i18n] {key}"))
-        return self.text.get(key, en_us.TEXT.get(key, key)).format(**params)
+        fallback_template = en_us.TEXT.get(key, key)  # 默认英语
+        template = self.text.get(key, fallback_template)
+        return template.format(**params)
 
-    def banner(self, path):
+    def banner(self, path) -> None:
         try:
             title = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
@@ -28,32 +30,45 @@ class Console:
         else:
             print(cyan(title))
 
-    def diagnostic(self, failure, prefix=""):
-        print(format_op_result(failure, tr=self.tr, prefix=prefix))
+    def diagnostic(self, failure, prefix="") -> None:
+        formatted_diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
+        print(formatted_diagnostic)
 
-    def notify(self, code, *, failure=None, **params):
+    def notify(self, code, *, failure=None, **params) -> None:
+        # 打印进度
         if code == "progress":
-            total, size = params["total"], params["size"]
-            message = self.tr("downloaded", size=size / 2**20)
-            if total:
+            total_byte, completed_byte = params["total"], params["completed"]
+            completed_mb = completed_byte / 1024 / 1024  # byte -> kb -> mb
+            message = self.tr("downloaded", size=completed_mb)
+            if total_byte:
+                total_mb = total_byte / 1024 / 1024  # byte -> kb -> mb
+                percent = completed_byte * 100 / total_byte
                 message += self.tr(
-                    "of_total", total=total / 2**20, percent=size * 100 / total
+                    "of_total",
+                    total=total_mb,
+                    percent=percent,
                 )
             print("\r" + message, end="", flush=True)
             return
+
+        # 打印错误诊断
         if failure is not None:
+            # (可选) 多打印一条警告标题
             if code != "diagnostic":
                 print(yellow(f"\n{self.tr('warning')} — {self.tr(code, **params)}"))
+            # 打印错误诊断信息
             self.diagnostic(failure)
+            # 打印日志路径
             print(self.tr("log", path=self.log))
             return
-        color = (
-            green
-            if code in ("done", "encoder")
-            else yellow
-            if code == "retry"
-            else cyan
-        )
+
+        # 打印普通消息
+        if code in ("done", "encoder"):
+            color = green
+        elif code == "retry":
+            color = yellow
+        else:
+            color = cyan
         print(color("\n" + self.tr(code, **params)))
 
     def choose(self, title, options, default=0, note="", bilingual=False):
@@ -108,24 +123,29 @@ class Console:
             return (Language.ZH, Language.EN)[answer]
         return None
 
-    def _yes_no(self, key, default=0):
+    def _yes_no(self, key, default=0) -> bool | None:
         answer = self.choose(self.tr(key), [self.tr("yes"), self.tr("no")], default)
-        return None if answer is None else answer == 0
+        if answer is None:  # 用户选择了 exit
+            return None
+        return answer == 0  # 0 = yes, 1 = no
 
-    def mirrors(self):
-        return self._yes_no("mirrors")
+    def ask_enable_mirrors(self) -> bool | None:
+        return self._yes_no("pypi_mirrors")
 
-    def action(self):
+    def ask_action(self) -> str | None:
         answer = self.choose(
             self.tr("action"), [self.tr("install"), self.tr("reinstall")]
         )
-        return None if answer is None else ("install", "reinstall")[answer]
+        if answer is None:  # 用户选择了 exit
+            return None
+        return ("install", "reinstall")[answer]
 
-    def confirm(self):
+    def ask_confirm(self) -> bool | None:
         return self._yes_no("confirm", default=1)
 
-    def backend(self, reports):
+    def ask_backend(self, reports) -> Choice | None:
         return select(self, reports)
 
-    def open_app(self):
+    def ask_open_app(self) -> bool:
+        # 用户选择退出，也返回 False
         return bool(self._yes_no("launch"))

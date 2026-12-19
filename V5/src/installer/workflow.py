@@ -105,24 +105,32 @@ def environments(layout, lite):
 
 def run(layout: Layout, action: str | None, ui) -> OpResult[bool]:
     """Return True only when the user wants to launch after a successful install."""
+
+    # 打印 banner
     ui.banner(layout.assets / "HachimiDX_Banner.txt")
-    language = ui.language()
-    if language is None:
+    # 询问语言
+    language = ui.ask_language()
+    if language is None:  # 用户选择了 exit
         return ok(False)
-    version = read_version(layout.version)
-    if not version.is_ok:
-        return version
-    info = version.value
-    ui.notify("edition", version=info.version, edition=info.edition)
-    mirrors = ui.mirrors()
-    if mirrors is None:
+    # 读取软件版本信息
+    # lite/full 的安装流程不一样
+    result: OpResult = read_version(layout.version)
+    if not result.is_ok:
+        return result
+    app_info = result.value
+    ui.notify("edition", version=app_info.version, edition=app_info.edition)
+    # 询问是否启用下载镜像源
+    enable_mirrors = ui.ask_enable_mirrors()
+    if enable_mirrors is None:  # 用户选择了 exit
         return ok(False)
+    # 创建临时目录
     try:
         layout.temp.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         return err("Cannot create temp directory", code="temp", error_raw=exc)
-    runner = Runner(layout, mirrors, ui.notify)
-    for exe, minor in environments(layout, info.is_lite):
+
+    runner = Runner(layout, enable_mirrors, ui.notify)
+    for exe, minor in environments(layout, app_info.is_lite):
         ui.notify("upgrade", path=exe)
         result = runner.check_python(exe, minor)
         if result.is_ok:
@@ -131,22 +139,22 @@ def run(layout: Layout, action: str | None, ui) -> OpResult[bool]:
             ui.notify("upgrade_warning", failure=result)
 
     choice = None
-    if not info.is_lite:
+    if not app_info.is_lite:
         if action not in ("install", "reinstall"):
-            action = ui.action()
+            action = ui.ask_action()
             if action is None:
                 return ok(False)
-        if action == "reinstall" and not ui.confirm():
+        if action == "reinstall" and not ui.ask_confirm():
             return ok(False)
         ui.notify("detecting")
         hardware = probe(layout)
         if not hardware.cpu.is_ok:
             ui.notify("cpu_unknown", failure=hardware.cpu)
-        choice = ui.backend(recommend(hardware))
+        choice = ui.ask_backend(recommend(hardware))
         if choice is None:
             return ok(False)
 
-    plan = make_plan(info.edition, action, mirrors, choice)
+    plan = make_plan(app_info.edition, action, enable_mirrors, choice)
     if not plan.is_ok:
         return plan
     result = execute(plan.value, runner)
@@ -154,4 +162,4 @@ def run(layout: Layout, action: str | None, ui) -> OpResult[bool]:
         return err("Installation failed", code="failed", inner=result)
     handoff(plan.value, language, runner)
     ui.notify("done")
-    return ok(ui.open_app())
+    return ok(ui.ask_open_app())

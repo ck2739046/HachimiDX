@@ -10,18 +10,30 @@ T = TypeVar("T")
 
 @dataclass(frozen=True)
 class Issue:
+    # 错误码，一般是 i18n 对应文本的键名
     code: str
+    # 这个错误是某个输入控件的值不合法, 导致表单/请求校验失败
+    # 页面可以据此定位并高亮对应的输入控件
     field: str | None = None
+    # i18n 文本需要填入的具体值
+    # 比如有个 issue 的文本是 "输入的值 {value} 不合法"
+    # 那么 params 就可以是 {"value": "abc"}
     params: dict = dc_field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class OpResult(Generic[T]):
+    # 是否成功
     is_ok: bool
+    # 成功的返回值, 失败时为 None
     value: T | None = None
+    # 错误提示
     error_msg: str = ""
+    # 原始错误，比如 try expect 捕获的异常对象
     error_raw: object = None
+    # 嵌套 OpResult
     inner: "OpResult | None" = None
+    # 前端打印用
     issues: tuple[Issue, ...] = ()
     # 调用 ok() 或 err() 的位置，仅用于诊断，不参与结果比较
     source: str = dc_field(default="", compare=False)
@@ -33,7 +45,9 @@ def _get_caller_context() -> str:
         frame = sys._getframe(2)
     except (AttributeError, ValueError):
         return "unknown:unknown"
-    return f"{frame.f_code.co_filename}, line {frame.f_lineno}, {frame.f_code.co_name}()"
+    return (
+        f"{frame.f_code.co_filename}, line {frame.f_lineno}, {frame.f_code.co_name}()"
+    )
 
 
 def ok(value: T | None = None) -> OpResult[T]:

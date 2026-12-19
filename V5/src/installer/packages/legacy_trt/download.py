@@ -17,7 +17,7 @@ def download(path: Path, notify) -> OpResult:
             size = 0
             while chunk := response.read(1024 * 1024):
                 size += out.write(chunk)
-                notify("progress", size=size, total=total)
+                notify("progress", completed=size, total=total)
         return ok()
     except (OSError, HTTPException, ValueError) as exc:
         return err(

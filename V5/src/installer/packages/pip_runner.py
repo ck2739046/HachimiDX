@@ -10,22 +10,33 @@ from shared.op_result import OpResult, err, ok
 
 from .requirements import Install
 
-PYPI = (
+# 最后一个源固定是官方源
+PYPI_MIRRORS = (
     ("-i", "https://pypi.tuna.tsinghua.edu.cn/simple"),
     ("-i", "https://mirrors.cloud.tencent.com/pypi/simple"),
     ("-i", "https://repo.huaweicloud.com/repository/pypi/simple"),
     ("-i", "https://mirrors.aliyun.com/pypi/simple"),
     ("-i", "https://pypi.org/simple"),
 )
-TORCH = (
+# 最后一个源固定是官方源
+TORCH_MIRRORS = (
     ("-i", "https://mirrors.nju.edu.cn/pytorch/whl/"),
     ("-i", "https://mirror.sjtu.edu.cn/pytorch-wheels/"),
     ("-f", "https://mirrors.aliyun.com/pytorch-wheels/"),
     ("-i", "https://download.pytorch.org/whl/"),
 )
 DISTRIBUTIONS = """
-import json, importlib.metadata as md
-print(json.dumps([d.name.lower().replace('_', '-') for d in md.distributions() if d.name]))
+import importlib.metadata as md
+import json
+
+names = []
+for distribution in md.distributions():
+    name = distribution.name
+    if name:
+        formatted_name = name.lower().replace("_", "-")
+        names.append(formatted_name)
+
+print(json.dumps(names))
 """
 
 
@@ -51,7 +62,7 @@ def portable_env(layout: Layout):
 @dataclass
 class Runner:
     layout: Layout
-    mirrors: bool
+    enable_mirrors: bool
     notify: Callable
 
     def query(self, exe: Path, script: str, timeout=30) -> OpResult:
@@ -97,7 +108,7 @@ class Runner:
             )
         return ok()
 
-    def pip(self, exe: Path, *args: str) -> OpResult:
+    def run_pip(self, exe: Path, *args: str) -> OpResult[None]:
         cmd = [str(exe), "-m", "pip", *args]
         self.notify("command", cmd=subprocess.list2cmdline(cmd))
         try:
@@ -114,49 +125,75 @@ class Runner:
             return err("pip failed", code="pip_failed", path=exe, error_raw=proc)
         return ok()
 
-    def install(self, exe: Path, step: Install, *flags: str) -> OpResult:
+    def install(self, exe: Path, step: Install, *flags: str) -> OpResult[None]:
+
+        # 特例: elawidgettools 从本地安装
         if step.source == "ela":
             path = self.layout.assets / step.packages[0]
-            return self.pip(exe, "install", "--no-index", str(path))
-        sources = PYPI
+            return self.run_pip(
+                exe, "install", "--no-index", str(path)
+            )  # no-index 避免 pip 去 PyPI 查询依赖
+
+        sources = PYPI_MIRRORS
+
+        # 特例: torch 需要指定额外的源
         if step.source == "torch":
+            # 获取具体 build: cpu/cu118/cu130
             build = step.packages[0].split("+")[1]
-            sources = tuple((key, url + build) for key, url in TORCH)
+            # 将 build 拼接到镜像源的 URL 上
+            sources = tuple((key, url + build) for key, url in TORCH_MIRRORS)
+
+        # 特例: nvidia 需要指定额外的源
         elif step.source == "nvidia":
             flags = (*flags, "--extra-index-url", "https://pypi.nvidia.com")
-        if not self.mirrors:
+
+        # 最后一个源固定是官方源
+        if not self.enable_mirrors:
             sources = sources[-1:]
+
         for index, source in enumerate(sources):
-            if index:
+            # 第二次循环开始，打印 retry 提示
+            if index > 0:
                 self.notify("retry", url=source[1])
-            result = self.pip(
-                exe,
+            # fmt: off
+            result = self.run_pip(
+                exe,                          # python.exe
                 "install",
-                *step.packages,
-                *flags,
-                "--no-warn-script-location",
-                *source,
+                *step.packages,               # 要安装的库
+                *flags,                       # 额外的 pip 参数
+                "--no-warn-script-location",  # 避免 pip 打印脚本位置警告
+                *source,                      # 指定 PyPI 源
             )
+            # fmt: on
             if result.is_ok:
                 return result
-            if index + 1 < len(sources):
+            # 某次安装失败后，如果后面还有备选源，立刻打印本次失败诊断
+            # 如果是最后一个源，就不在这里打印
+            # 因为上层会在最终失败时打印诊断，避免重复打印
+            if index < len(sources) - 1:
                 self.notify("diagnostic", failure=result)
         return result
 
-    def uninstall(self, packages) -> OpResult:
-        return self.pip(self.layout.inference, "uninstall", "-y", *packages)
+    def uninstall(self, packages) -> OpResult[None]:
+        return self.run_pip(self.layout.inference, "uninstall", "-y", *packages)
 
-    def installed(self) -> OpResult[set[str]]:
+    def get_installed_pkgs(self) -> OpResult[set[str]]:
+        # 获取已安装的包列表
         result = self.query(self.layout.inference, DISTRIBUTIONS)
         if not result.is_ok:
             return result
-        if not isinstance(result.value, list) or not all(
-            isinstance(p, str) for p in result.value
+        installed_pkg_list = result.value
+        # 校验返回值类型，确保是字符串列表
+        if not isinstance(installed_pkg_list, list) or not all(
+            isinstance(p, str) for p in installed_pkg_list
         ):
             return err(
-                "Invalid package metadata", code="metadata", error_raw=result.value
+                "Invalid package metadata",
+                code="metadata",
+                error_raw=installed_pkg_list,
             )
-        return ok(set(result.value))
+        # 转为 set，方便后续做集合运算
+        return ok(set(installed_pkg_list))
 
     def runtime(self, step: Install) -> OpResult:
         before = self.installed()

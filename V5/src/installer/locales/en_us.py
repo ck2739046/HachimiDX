@@ -8,7 +8,7 @@ TEXT = {
     "prompt": "Please input",
     "invalid": "Invalid input. Please try again.",
     "selected": 'Defaulting to "{option}".',
-    "mirrors": "Use PyPI mirrors for faster downloads? Recommended only in mainland China.",
+    "pypi_mirrors": "Use PyPI mirrors for faster downloads? Recommended only in mainland China.",
     "yes": "Yes",
     "no": "No",
     "action": "Choose an action",

@@ -43,27 +43,40 @@ class InstallReceipt:
     ffmpeg_hw_encoder: Encoder | None = None
 
     def settings_patch(self) -> dict:
-        return {
-            key: getattr(self, key)
-            for key in _SETTINGS
-            if getattr(self, key) is not None
-        }
+        # 筛选本 InstallReceipt 实例的属性
+        # 仅保留那些在 _SETTINGS 中定义的键，并且值不为 None
+        # 此处不检查对应 key 的 value 是否为合法的枚举类型
+        # 因为在创建 InstallReceipt 实例时已经进行了类型检查
+        patch = {}
+        for key in _SETTINGS:
+            value = getattr(self, key)
+            if value is not None:
+                patch[key] = value
+        return patch
 
 
 def _validate(data: dict) -> OpResult[InstallReceipt]:
     stamp = data.get("created_at")
     try:
+        # 校验 created_at 是否为带时区的 ISO 格式时间戳
         if not isinstance(stamp, str) or datetime.fromisoformat(stamp).tzinfo is None:
             return err(
                 "Expected a timestamp with time zone",
                 code="receipt_invalid",
                 error_raw=stamp,
             )
-        patch = {
-            key: enum(data[key])
-            for key, enum in _SETTINGS.items()
-            if data.get(key) is not None
-        }
+
+        #  筛选传入数据的 keys, 仅保留那些在 _SETTINGS 中定义的键
+        #  再检查这些 key 的 value 能否被正确转换为对应的枚举类型
+        patch = {}
+        # 遍历 _SETTINGS 中的每个键值对
+        for key, enum_type in _SETTINGS.items():
+            # 获取传入数据中对应键的值
+            value = data.get(key)
+            if value is not None:
+                # 尝试将其转换为相应的枚举类型
+                patch[key] = enum_type(value)
+
         return ok(InstallReceipt(stamp, **patch))
     except (ValueError, TypeError) as exc:
         return err(
@@ -75,6 +88,8 @@ def read_receipt(path: Path) -> OpResult[InstallReceipt | None]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
+        # 没有 receipt 是正常的
+        # installer 生成的 receipt 被 app 消费后就会被删除
         return ok()
     except OSError as exc:
         return err(
@@ -92,10 +107,13 @@ def read_receipt(path: Path) -> OpResult[InstallReceipt | None]:
 
 
 def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
+    # 转成 dict 供 json.dump() 使用
     data = {"created_at": receipt.created_at, **receipt.settings_patch()}
-    validated = _validate(data)
+    # 写入文件前先校验一下
+    validated: OpResult[InstallReceipt] = _validate(data)
     if not validated.is_ok:
         return validated
+    # 通过校验，开始写入文件
     temp = path.parent / "temp"
     draft = None
     try:

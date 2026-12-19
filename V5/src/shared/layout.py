@@ -8,7 +8,8 @@ class Layout:
 
     @classmethod
     def current(cls):
-        return cls(Path(__file__).resolve().parents[2])
+        root = Path(__file__).resolve().parents[2]
+        return cls(root)  # 创建 Layout 对象
 
     @property
     def main(self):
