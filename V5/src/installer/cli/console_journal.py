@@ -162,6 +162,15 @@ class ConsoleJournal:
         self._handle = stdout_handle
         return True
 
+    def cursor_position(self) -> tuple[int, int] | None:
+        """让 CLI 判断直接写控制台的子进程是否已输出内容。"""
+        with self._lock:
+            info = self._screen_info()
+            if info is None:
+                return None
+            cursor = info.dwCursorPosition
+            return cursor.X, cursor.Y
+
     def _screen_info(self) -> _SCREEN_BUFFER_INFO | None:
         info = _SCREEN_BUFFER_INFO()
         if not self._k32.GetConsoleScreenBufferInfo(self._handle, ctypes.byref(info)):

@@ -20,7 +20,7 @@ TEXT = {
     "launch": "是否立即启动 HachimiDX？",
     "launch_failed": "无法启动 {path}。",
     "launching": "正在启动 HachimiDX…",
-    "edition": "HachimiDX {version} · {edition}",
+    "edition": "HachimiDX {version} - {edition}",
     # 后端检测摘要与逐卡判定
     "detecting": "正在检测推理后端和显卡…",
     "summary": "推理后端检测结果",

@@ -5,9 +5,11 @@ from .backend_report import details, label, render
 def select(ui, reports: list[Report]) -> Choice | None:
     """先选后端。同一后端有多组可用依赖时，再询问用户要安装哪一组。"""
     # 摘要包含不可用的后端，菜单只列可用项。CPU 保证至少有一项。
-    print("\n" + ui.tr("summary"))
+    ui.separator()
+    print(ui.tr("summary"))
     available_reports = []
     for report in reports:
+        print()
         render(ui, report)
         if report.groups:
             available_reports.append(report)

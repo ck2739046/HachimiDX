@@ -20,7 +20,7 @@ TEXT = {
     "launch": "Launch HachimiDX now?",
     "launch_failed": "Cannot start {path}.",
     "launching": "Starting HachimiDX…",
-    "edition": "HachimiDX {version} · {edition}",
+    "edition": "HachimiDX {version} - {edition}",
     # 后端检测摘要与逐卡判定
     "detecting": "Checking inference backends and GPUs…",
     "summary": "Inference backend detection results",

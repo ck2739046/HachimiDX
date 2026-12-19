@@ -1,4 +1,5 @@
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from shared.op_result import OpResult, format_op_result
@@ -11,9 +12,16 @@ from .color import cyan, green, note_on_hint, red, yellow
 
 
 class Console:
-    def __init__(self, log: Path) -> None:
+    def __init__(
+        self,
+        log: Path,
+        *,
+        cursor_position: Callable[[], tuple[int, int] | None] | None = None,
+    ) -> None:
         self.log = log
         self.text = en_us.TEXT  # 默认英语
+        self._cursor_position = cursor_position
+        self._after_separator = None
 
     def tr(self, key: str, **params) -> str:
         if key not in self.text:
@@ -22,7 +30,20 @@ class Console:
         template = self.text.get(key, fallback_template)
         return template.format(**params)
 
+    def separator(self) -> None:
+        # pip 可能还没写 stdout 就报错或被中断。光标没动时复用命令下方的分隔线。
+        if (
+            self._cursor_position is not None
+            and self._after_separator is not None
+            and self._cursor_position() == self._after_separator
+        ):
+            return
+        print("\n-----\n", flush=True)
+        if self._cursor_position is not None:
+            self._after_separator = self._cursor_position()
+
     def banner(self, path: Path) -> None:
+        print()
         try:
             title = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
@@ -52,13 +73,24 @@ class Console:
             self._print_progress(params["completed"], params["total"])
             return
 
+        if code == "pip_stderr":
+            line = params["line"]
+            if line.startswith("ERROR:"):
+                self.separator()
+                line = red(line)
+            elif line.startswith("WARNING:"):
+                line = yellow(line)
+            print(line, end="", flush=True)
+            return
+
+        self.separator()
         # 打印错误诊断
         if failure is not None:
             # (可选) 多打印一条警告标题
             if code != "diagnostic":
                 warning_title = self.tr("warning")
                 message = self.tr(code, **params)
-                print(yellow(f"\n{warning_title} — {message}"))
+                print(yellow(f"{warning_title} — {message}"))
             # 打印错误诊断信息
             self.diagnostic(failure)
             # 打印日志路径
@@ -73,17 +105,22 @@ class Console:
         else:
             color = cyan
         message = self.tr(code, **params)
-        print(color("\n" + message))
+        print(color(message))
+        if code == "command":
+            # 下一段由 pip 直接写到控制台。
+            self.separator()
 
     def choose(self, title, options, default_option_index=0, note="") -> int | None:
         """打印选择菜单，读取用户输入，校验后返回选中项的索引"""
-        print("\n-----\n")
+        self.separator()
         print(title)
+        print()
         self._print_options(
             self.text, options, default_option_index=default_option_index
         )
         if note:
             print(note)
+            print()
         # 单个 option 的文本可能有多行
         # 此处 name 仅取第一行
         default_option = options[default_option_index]
@@ -100,7 +137,7 @@ class Console:
     def choose_language(self) -> int | None:
         """选择语言专用菜单"""
         en, zh = en_us.TEXT, zh_cn.TEXT
-        print("\n-----\n")
+        self.separator()
         for text in (en, zh):
             print(text["language"])
             self._print_options(text, [text["zh"], text["en"]], default_option_index=0)

@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 
 from shared.receipt import Backend
