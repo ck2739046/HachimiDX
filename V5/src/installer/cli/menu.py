@@ -4,6 +4,7 @@ from pathlib import Path
 from shared.op_result import format_op_result
 from shared.receipt import Language
 
+from ..backends.models import Choice
 from ..locales import en_us, zh_cn
 from .backend_menu import select
 from .color import cyan, green, note_on_hint, red, yellow
@@ -12,7 +13,7 @@ from .color import cyan, green, note_on_hint, red, yellow
 class Console:
     def __init__(self, log: Path):
         self.log = log
-        self.text = zh_cn.TEXT
+        self.text = en_us.TEXT  # 默认英语
 
     def tr(self, key, **params):
         if key not in self.text:
@@ -71,57 +72,102 @@ class Console:
             color = cyan
         print(color("\n" + self.tr(code, **params)))
 
-    def choose(self, title, options, default=0, note="", bilingual=False):
+    def choose(self, title, options, default_option_index=0, note="") -> int | None:
+        """打印选择菜单，读取用户输入，校验后返回选中项的索引"""
         print("\n-----\n")
-        if bilingual:
-            print(en_us.TEXT["language"])
-            self._options(en_us.TEXT, [en_us.TEXT["zh"], en_us.TEXT["en"]], default)
         print(title)
-        self._options(self.text, options, default)
+        self._print_options(
+            self.text, options, default_option_index=default_option_index
+        )
         if note:
             print(note)
+        # 单个 option 的文本可能有多行
+        # 此处 name 仅取第一行
+        default_option = options[default_option_index]
+        default_option_name = default_option.splitlines()[0]
+        return self._ask(
+            option_count=len(options),
+            default_option_index=default_option_index,
+            input_instruction=self.tr("hint"),
+            input_prompt_msg=self.tr("prompt"),
+            invalid_input_msg=self.tr("invalid"),
+            default_option_selected_msg=self.tr("selected", option=default_option_name),
+        )
 
-        def prompt(key):
-            return (en_us.TEXT[key] + " / " if bilingual else "") + self.tr(key)
+    def choose_language(self) -> int | None:
+        """选择语言专用菜单"""
+        en, zh = en_us.TEXT, zh_cn.TEXT
+        print("\n-----\n")
+        for text in (en, zh):
+            print(text["language"])
+            self._print_options(text, [text["zh"], text["en"]], default_option_index=0)
 
-        print(prompt("hint"))
-        hint = yellow(prompt("prompt") + " -> ")
+        return self._ask(
+            option_count=2,
+            default_option_index=0,
+            input_instruction=f"{en['hint']} / {zh['hint']}",
+            input_prompt_msg=f"{en['prompt']} / {zh['prompt']}",
+            invalid_input_msg=f"{en['invalid']} / {zh['invalid']}",
+            default_option_selected_msg=zh["selected"].format(option=zh["zh"]),
+        )
+
+    @staticmethod
+    def _ask(
+        option_count,
+        default_option_index,
+        *,
+        input_instruction,
+        input_prompt_msg,
+        invalid_input_msg,
+        default_option_selected_msg,
+    ) -> int | None:
+        """
+        读取并校验输入, 返回选项索引
+        选项 0 固定是 exit, 返回 None
+        """
+        print(input_instruction)
+        input_prompt = yellow(input_prompt_msg + " -> ")
         while True:
+            # 提问前先清空 Windows 控制台里已经排队但还没被读取的按键
+            # 防止用户之前误按的键被菜单当成答案
             if sys.stdin.isatty() and sys.platform == "win32":
                 import msvcrt
 
                 while msvcrt.kbhit():
                     msvcrt.getch()
-            answer = input(hint).strip()
+            # 读取用户输入
+            answer = input(input_prompt).strip()
+            # 直接回车，选择默认选项
             if not answer:
-                print(
-                    note_on_hint(
-                        hint,
-                        self.tr("selected", option=options[default].splitlines()[0]),
-                    )
-                )
-                return default
+                print(note_on_hint(input_prompt, default_option_selected_msg))
+                return default_option_index
+            # exit
             if answer == "0":
                 return None
-            if answer in map(str, range(1, len(options) + 1)):
+            # 输入了选项索引
+            # 选项文本的索引从 1 开始, 返回值要减 1
+            # 用户输入 1 其实是选择了 options[0]
+            if answer in map(str, range(1, option_count + 1)):
                 return int(answer) - 1
-            print(red(prompt("invalid")))
+            # 输入无效
+            print(red(invalid_input_msg))
 
     @staticmethod
-    def _options(text, options, default):
+    def _print_options(text, options, default_option_index) -> None:
         for index, option in enumerate(options):
-            marker = text["default"] if index == default else ""
+            # 默认选项后面增加 marker 提示
+            marker = text["default"] if index == default_option_index else ""
+            # 打印的选项索引从 1 开始
+            # 因为 0 是固定 exit
             print(f"{index + 1}. {option}{marker}")
         print("0. " + text["exit"] + "\n")
 
-    def language(self):
-        answer = self.choose(
-            self.tr("language"), [self.tr("zh"), self.tr("en")], bilingual=True
-        )
-        if answer is not None:
-            self.text = (zh_cn.TEXT, en_us.TEXT)[answer]
-            return (Language.ZH, Language.EN)[answer]
-        return None
+    def ask_language(self) -> Language | None:
+        answer = self.choose_language()
+        if answer is None:  # 用户选择了 exit
+            return None
+        self.text = (zh_cn.TEXT, en_us.TEXT)[answer]
+        return (Language.ZH, Language.EN)[answer]
 
     def _yes_no(self, key, default=0) -> bool | None:
         answer = self.choose(self.tr(key), [self.tr("yes"), self.tr("no")], default)
