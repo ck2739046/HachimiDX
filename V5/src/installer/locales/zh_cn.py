@@ -60,7 +60,7 @@ TEXT = {
     "python_version": "{path} 必须为 Python {version}。",
     "pip_failed": "{path} 的 pip 命令失败。",
     "metadata": "无法获取正确的发行包信息。",
-    "conflicts": "仍有冲突的 ONNX Runtime 包。",
+    "conflicts": "仍有需要移除的包未卸载干净。",
     "patch": "无法替换 {path}。",
     "archive": "无法提取 TensorRT 的 wheel 或 DLL。",
     "download_failed": "下载 TensorRT 压缩包失败。",

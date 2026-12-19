@@ -60,7 +60,7 @@ TEXT = {
     "python_version": "{path} must be Python {version}.",
     "pip_failed": "pip command failed for {path}.",
     "metadata": "Invalid package metadata.",
-    "conflicts": "Conflicting ONNX Runtime distributions remain.",
+    "conflicts": "Some packages that need to be removed are still installed.",
     "patch": "Cannot replace {path}.",
     "archive": "Cannot extract the TensorRT wheel or DLLs.",
     "download_failed": "TensorRT ZIP download failed.",

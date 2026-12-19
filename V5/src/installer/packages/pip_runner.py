@@ -40,6 +40,11 @@ print(json.dumps(names))
 """
 
 
+def _normalize_package_name(name: str) -> str:
+    """与 DISTRIBUTIONS 输出的包名格式保持一致。"""
+    return name.strip().lower().replace("_", "-")
+
+
 def portable_env(layout: Layout):
     env = {
         key: value
@@ -195,27 +200,47 @@ class Runner:
         # 转为 set，方便后续做集合运算
         return ok(set(installed_pkg_list))
 
-    def runtime(self, step: Install) -> OpResult:
-        before = self.installed()
-        if not before.is_ok:
-            return before
-        removed = self.uninstall(step.conflicts)
-        if not removed.is_ok:
-            return removed
-        after = self.installed()
-        if not after.is_ok:
-            return after
-        remaining = after.value.intersection(step.conflicts)
-        if remaining:
-            return err(
-                "Conflicting ONNX packages remain",
-                code="conflicts",
-                error_raw=remaining,
-            )
-        exe = self.layout.inference
-        normal = self.install(exe, step)
-        if not normal.is_ok or not before.value.intersection(step.conflicts):
-            return normal
-        # Conflict removal can delete files owned by the still-registered target.
-        # Resolve dependencies above, then repair just this distribution.
-        return self.install(exe, step, "--force-reinstall", "--no-deps")
+    def install_with_conflicts(self, step: Install) -> OpResult[None]:
+        """存在冲突时一并卸载已安装的目标包，确认清理完成后普通安装。"""
+        # 卸载前，先获取当前已安装的包集合
+        result = self.get_installed_pkgs()
+        if not result.is_ok:
+            return result
+        before = result.value
+        # 规范化冲突包名 (假设 conflicts 本身不带版本号)
+        normalized_conflicts = {
+            _normalize_package_name(name) for name in step.conflicts
+        }
+        # 如果有冲突包当前已安装，需要卸载掉
+        to_remove = before.intersection(normalized_conflicts)
+        if to_remove:
+            # 三个 ONNX Runtime 发行包共享 onnxruntime/ 目录
+            # 卸载冲突包可能删除目标包的文件，但目标包的发行记录仍然存在
+            # 导致 pip 认为目标包已经满足要求
+            # onnx 推荐的做法是卸载掉所有 ONNX Runtime 发行包，确保干净安装
+            normalized_targets = {
+                _normalize_package_name(package.partition("==")[0])
+                for package in step.packages
+            }
+            # 如果有目标包当前已安装，也一并卸载掉，确保干净安装
+            to_remove.update(before.intersection(normalized_targets))
+            # 执行卸载
+            result = self.uninstall(sorted(to_remove))
+            if not result.is_ok:
+                return result
+            # 卸载后，再次获取已安装的包集合
+            result = self.get_installed_pkgs()
+            if not result.is_ok:
+                return result
+            after = result.value
+            # 检查卸载后，冲突包和目标包是否都已被清理掉
+            # after ∩ (conflicts ∪ targets)
+            remaining = after.intersection(normalized_conflicts | normalized_targets)
+            if remaining:
+                return err(
+                    "Packages remain after uninstall",
+                    code="conflicts",
+                    error_raw=remaining,
+                )
+        # 正常安装目标包
+        return self.install(self.layout.inference, step)

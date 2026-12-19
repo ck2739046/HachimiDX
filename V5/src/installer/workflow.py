@@ -60,7 +60,7 @@ def execute(plan: Plan, runner: Runner) -> OpResult:
             return result
     for step in plan.inference:
         if step.conflicts:
-            result = runner.runtime(step)
+            result = runner.install_with_conflicts(step)
         else:
             result = runner.install(runner.layout.inference, step)
         if not result.is_ok:
