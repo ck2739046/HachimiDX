@@ -7,6 +7,7 @@ from pathlib import Path
 
 from shared.op_result import err, format_op_result
 
+from .cli.color import yellow
 from .cli.pause import pause
 
 
@@ -29,7 +30,7 @@ def main(args: list[str]) -> int:
         if executable.name.lower() == "pythonw.exe":
             ctypes.windll.user32.MessageBoxW(None, message, "HachimiDX Installer", 0x10)
         else:
-            print(message)
+            print(yellow(message))
             pause()
         return 1
 

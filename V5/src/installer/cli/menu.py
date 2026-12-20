@@ -1,6 +1,5 @@
 import sys
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 from shared.op_result import OpResult, format_op_result
@@ -25,13 +24,6 @@ _MESSAGE_COLORS = {
     "trt_success": green,
     "encoder": green,
     "done": green,
-    "runtime_cleanup_warning": yellow,
-    "temp_cleanup_warning": yellow,
-    "restore_warning": yellow,
-    "encoder_warning": yellow,
-    "receipt_warning": yellow,
-    "cpu_unknown": yellow,
-    "launch_failed": yellow,
     "interrupted": yellow,
 }
 
@@ -78,45 +70,13 @@ class Console:
             print(cyan(title))
 
     def diagnostic(self, failure: OpResult, prefix: str = "") -> None:
-        formatted_diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
-        print(formatted_diagnostic)
-
-    def _print_error(self, failure: OpResult) -> None:
+        # 旧版错误展示逻辑的注释，现已改为整段黄色输出。
         # 用具体原因作标题，避免在“依赖安装失败”前重复显示“安装失败”。
-        cause = failure
-        if (
-            failure.issues
-            and failure.issues[0].code == "failed"
-            and failure.inner is not None
-        ):
-            cause = failure.inner
-
-        diagnostic = format_op_result(cause, tr=self.tr)
-        title, _, details = diagnostic.partition("\n")
-        print(red(title))
-        if details:
-            print(details)
-        if cause is not failure:
-            # 包装层的调用位置和原始信息也要保留在跟屏日志中。
-            wrapper = replace(
-                failure, issues=failure.issues[1:], error_msg="", inner=None
-            )
-            self.diagnostic(wrapper)
-
-    def _print_pip_warning(self, code: str, failure: OpResult, **params) -> None:
+        # 包装层的调用位置和原始信息也要保留在跟屏日志中。
         # 创建进程或检查解释器失败时没有 pip 返回码，直接保留原始诊断。
-        status_suffix = ""
-        if failure.issues:
-            issue = failure.issues[0]
-            status = issue.params.get("status")
-            if status is not None:
-                status_suffix = self.tr("status_suffix", status=status)
-                # 本次失败已并入警告，只省略重复的标题。
-                failure = replace(failure, issues=failure.issues[1:], error_msg="")
-
-        message = self.tr(code, status=status_suffix, **params)
-        print(yellow(message))
-        self.diagnostic(failure)
+        # 本次失败已并入警告，只省略重复的标题。
+        diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
+        print(yellow(diagnostic))
 
     def _print_progress(self, completed_bytes: int, total_bytes: int) -> None:
         # 服务端没有返回文件大小时，total_bytes 为 0，只显示已下载量。
@@ -147,8 +107,8 @@ class Console:
             return
 
         self.separator()
-        color = _MESSAGE_COLORS.get(code, cyan)
         if failure is None:
+            color = _MESSAGE_COLORS.get(code, cyan)
             message = self.tr(code, **params)
             print(color(message))
             if code == "command":
@@ -156,17 +116,11 @@ class Console:
                 self.separator()
             return
 
-        if code == "fatal":
-            self._print_error(failure)
-            if "stack" in params:
-                print(params["stack"], end="")
-        elif code in ("retry", "upgrade_retry", "upgrade_warning", "uninstall_warning"):
-            self._print_pip_warning(code, failure, **params)
-        else:
-            message = self.tr(code, **params)
-            warning_title = self.tr("warning")
-            print(color(f"{warning_title} — {message}"))
-            self.diagnostic(failure)
+        if code not in ("fatal", "cpu_unknown"):
+            print(yellow(self.tr(code, **params)))
+        self.diagnostic(failure)
+        if "stack" in params:
+            print(params["stack"], end="")
 
         # 换源时下一个命令紧随其后，日志路径只在最终结果处显示。
         if code not in ("retry", "upgrade_retry"):
