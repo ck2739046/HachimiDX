@@ -12,7 +12,7 @@ def select(ui, reports: list[Report]) -> Choice | None:
     for report in reports:
         print()
         render(ui, report)
-        if report.groups:
+        if report.available:
             available_reports.append(report)
 
     backend_names = [label(report.backend) for report in available_reports]

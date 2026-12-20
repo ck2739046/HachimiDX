@@ -43,7 +43,7 @@ def _format_heading(report: Report) -> str:
     name = label(report.backend)
     if report.failure is not None:
         return red(f"✗ {name}")
-    if not report.groups:
+    if not report.available:
         return yellow(f"✗ {name}")
 
     all_supported = all(card.build is not None for card in report.devices)

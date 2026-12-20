@@ -43,6 +43,10 @@ class Report:
     failure: OpResult | None = None
 
     @property
+    def available(self) -> bool:
+        return any(device.build is not None for device in self.devices)
+
+    @property
     def groups(self) -> dict[Build, list[Candidate]]:
         """只对可用设备分组，按第一次出现的顺序列出各组。"""
         groups = {}
