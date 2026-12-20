@@ -70,11 +70,8 @@ print(json.dumps(builder is not None))
 """
     # 只有子进程正常退出且输出 JSON true 才算成功。
     result = runner.query(runner.layout.inference_python_exe, script, timeout=90)
-    if not result.is_ok or result.value is not True:
-        return err(
-            "TensorRT Builder failed",
-            code="builder",
-            inner=result,
-            error_raw=result.value,
-        )
+    if not result.is_ok:
+        return err("TensorRT Builder failed", code="builder", inner=result)
+    if result.value is not True:
+        return err("TensorRT Builder failed", code="builder", error_raw=result.value)
     return ok()
