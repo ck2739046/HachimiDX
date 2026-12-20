@@ -26,9 +26,9 @@ def preflight(plan: Plan, runner: Runner) -> OpResult[None]:
     """在卸载或覆盖任何文件前，确认本次要用的解释器和本地资源都可用。"""
     layout = runner.layout
     required_files = [layout.main_python_exe]
-    if plan.main:
+    if not plan.is_reinstall:
         required_files.append(layout.assets / ELA)
-    if plan.inference:
+    if not plan.is_lite:
         required_files.append(layout.inference_python_exe)
     if plan.dml:
         required_files.extend(dml.sources())
@@ -40,8 +40,7 @@ def preflight(plan: Plan, runner: Runner) -> OpResult[None]:
                 f"Missing file {path}", code="missing", path=path, error_raw=path
             )
 
-    is_lite = not plan.inference
-    for exe, minor in environments(layout, lite=is_lite):
+    for exe, minor in environments(layout, lite=plan.is_lite):
         result = runner.check_python(exe, minor)
         if not result.is_ok:
             return result
@@ -75,7 +74,7 @@ def execute(plan: Plan, runner: Runner) -> OpResult[None]:
     if not preflight_result.is_ok:
         return preflight_result
 
-    if plan.uninstall:
+    if plan.is_reinstall:
         cleanup_result = _remove_old_backend(plan, runner)
         if not cleanup_result.is_ok:
             return cleanup_result
@@ -116,7 +115,7 @@ def handoff(plan: Plan, language: Language, runner: Runner) -> None:
     # 用户可能临时用英文重装后端。此时主程序的语言和编码器都要保持原值。
     app_language = None
     encoder = None
-    if plan.include_preferences:
+    if not plan.is_reinstall:
         app_language = language
         runner.notify("encoding")
         assets = runner.layout.assets
