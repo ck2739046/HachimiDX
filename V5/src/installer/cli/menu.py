@@ -10,6 +10,7 @@ from ..backends.models import Choice, Report
 from ..locales import en_us, zh_cn
 from .backend_menu import select
 from .color import cyan, green, note_on_hint, red, yellow
+from .console_input import quick_edit
 
 # 默认用青色。版本和命令用 str 保留原文，不加 ANSI 颜色。
 _MESSAGE_COLORS = {
@@ -239,8 +240,8 @@ class Console:
 
                 while msvcrt.kbhit():
                     msvcrt.getch()
-            # 读取用户输入
-            answer = input(input_prompt).strip()
+            with quick_edit():
+                answer = input(input_prompt).strip()
             # 直接回车，选择默认选项
             if not answer:
                 selected = green(default_option_selected_msg)
