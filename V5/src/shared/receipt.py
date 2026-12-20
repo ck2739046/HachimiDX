@@ -117,9 +117,9 @@ def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
     data.update(receipt.settings_patch())
 
     # 先验证内容，再创建临时文件。
-    validated: OpResult[InstallReceipt] = _validate(data)
-    if not validated.is_ok:
-        return validated
+    validation_result = _validate(data)
+    if not validation_result.is_ok:
+        return validation_result
 
     # 临时文件和正式文件在同一磁盘。写完、同步并关闭句柄后才能原子替换。
     temp = path.parent / "temp"
