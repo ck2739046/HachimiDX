@@ -84,7 +84,6 @@ def portable_env(layout: Layout) -> dict[str, str]:
 @dataclass
 class Runner:
     layout: Layout
-    enable_mirrors: bool
     notify: Callable
 
     def query(self, exe: Path, script: str, timeout: int = 30) -> OpResult[object]:
@@ -170,7 +169,7 @@ class Runner:
         return ok()
 
     def install(
-        self, exe: Path, step: Install, *, upgrade: bool = False
+        self, exe: Path, step: Install, *, mirrors: bool, upgrade: bool = False
     ) -> OpResult[None]:
         # 特例: Ela 使用本地 wheel 安装, --no-index 禁止联网补依赖或切换镜像
         if step.source == "ela":
@@ -195,7 +194,7 @@ class Runner:
             flags = (*flags, "--extra-index-url", "https://pypi.nvidia.com")
 
         # 最后一个源固定是官方源
-        if not self.enable_mirrors:
+        if not mirrors:
             sources = sources[-1:]
 
         for index, source in enumerate(sources):
@@ -249,7 +248,7 @@ class Runner:
         # 转为 set，方便后续做集合运算
         return ok(set(installed_pkg_list))
 
-    def install_with_conflicts(self, step: Install) -> OpResult[None]:
+    def install_with_conflicts(self, step: Install, *, mirrors: bool) -> OpResult[None]:
         """存在冲突时一并卸载已安装的目标包，确认清理完成后普通安装。"""
         # 卸载前，先获取当前已安装的包集合
         result = self.get_installed_pkgs()
@@ -293,4 +292,4 @@ class Runner:
                 )
             self.notify("conflicts_cleared")
         # 正常安装目标包
-        return self.install(self.layout.inference_python_exe, step)
+        return self.install(self.layout.inference_python_exe, step, mirrors=mirrors)

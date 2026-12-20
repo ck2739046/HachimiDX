@@ -82,15 +82,19 @@ def execute(plan: Plan, runner: Runner) -> OpResult[None]:
     # 先装主程序，再装推理环境。计划中没有安排的步骤自然跳过。
     runner.notify("installing")
     for step in plan.main:
-        result = runner.install(runner.layout.main_python_exe, step)
+        result = runner.install(
+            runner.layout.main_python_exe, step, mirrors=plan.mirrors
+        )
         if not result.is_ok:
             return result
 
     for step in plan.inference:
         if step.conflicts:
-            result = runner.install_with_conflicts(step)
+            result = runner.install_with_conflicts(step, mirrors=plan.mirrors)
         else:
-            result = runner.install(runner.layout.inference_python_exe, step)
+            result = runner.install(
+                runner.layout.inference_python_exe, step, mirrors=plan.mirrors
+            )
         if not result.is_ok:
             return result
 
@@ -146,14 +150,14 @@ def environments(layout: Layout, lite: bool) -> Iterator[tuple[Path, int]]:
         yield layout.inference_python_exe, 11
 
 
-def _upgrade_tools(runner: Runner, is_lite: bool) -> None:
+def _upgrade_tools(runner: Runner, *, is_lite: bool, mirrors: bool) -> None:
     """每个环境单独尝试升级。某个环境升级失败时仍继续后面的流程。"""
     tools = Install(packages=("pip", "wheel"))
     for exe, minor in environments(runner.layout, lite=is_lite):
         runner.notify("upgrade", path=exe)
         result = runner.check_python(exe, minor)
         if result.is_ok:
-            result = runner.install(exe, tools, upgrade=True)
+            result = runner.install(exe, tools, mirrors=mirrors, upgrade=True)
         if not result.is_ok:
             runner.notify("upgrade_warning", failure=result)
 
@@ -195,8 +199,8 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         return err("Cannot create temp directory", code="temp", error_raw=exc)
 
     # 选择操作前只升级工具。此时退出菜单不会卸载旧后端。
-    runner = Runner(layout, enable_mirrors, ui.notify)
-    _upgrade_tools(runner, app_info.is_lite)
+    runner = Runner(layout, ui.notify)
+    _upgrade_tools(runner, is_lite=app_info.is_lite, mirrors=enable_mirrors)
 
     # 只有 Full 需要选择操作和推理后端
     choice = None
