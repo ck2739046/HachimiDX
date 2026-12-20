@@ -9,6 +9,7 @@ from pathlib import Path
 from shared.layout import Layout
 from shared.op_result import OpResult, err, ok
 
+from ..backends.models import Build
 from .requirements import Install
 
 # 最后一个源固定是官方源
@@ -183,10 +184,9 @@ class Runner:
         sources = PYPI_MIRRORS
 
         # 特例: Torch 使用独立的 wheel 索引
-        if step.source == "torch":
+        if isinstance(step.source, Build):
             # 获取具体 build: cpu/cu118/cu130
-            torch_package = step.packages[0]
-            build = torch_package.split("+")[1]
+            build = step.source.value
             # 将 build 拼接到镜像源的 URL 上
             sources = tuple((key, url + build) for key, url in TORCH_MIRRORS)
 

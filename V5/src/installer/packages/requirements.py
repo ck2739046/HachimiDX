@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Literal
 
 from shared.receipt import Backend
 
@@ -57,12 +58,12 @@ class Install:
     """一次 pip 安装。packages 可带版本号，conflicts 只写互斥的包名。"""
 
     packages: tuple[str, ...]
-    source: str = "pypi"
+    source: Literal["pypi", "ela", "nvidia"] | Build = "pypi"
     conflicts: tuple[str, ...] = ()
 
 
 def inference_packages(choice: Choice) -> tuple[Install, ...]:
-    build = choice.build
+    build = Build(choice.build)
     if build == Build.CU118:
         torch_version, torchvision_version = "2.3.1", "0.18.1"
         image_packages = ("numpy==1.26.4", "opencv-python==4.11.0.86")
@@ -86,7 +87,7 @@ def inference_packages(choice: Choice) -> tuple[Install, ...]:
         f"torchvision=={torchvision_version}+{build}",
     )
     steps = [
-        Install(torch_packages, source="torch"),
+        Install(torch_packages, source=build),
         Install((*image_packages, *COMMON)),
         Install((runtime,), conflicts=conflicts),
     ]
