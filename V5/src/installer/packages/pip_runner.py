@@ -46,8 +46,7 @@ names = []
 for distribution in md.distributions():
     name = distribution.name
     if name:
-        formatted_name = name.lower().replace("_", "-")
-        names.append(formatted_name)
+        names.append(name)
 
 print(json.dumps(names))
 """
@@ -256,7 +255,8 @@ class Runner:
                 error_raw=installed_pkg_list,
             )
         # 转为 set，方便后续做集合运算
-        return ok(set(installed_pkg_list))
+        installed_names = {_normalize_package_name(name) for name in installed_pkg_list}
+        return ok(installed_names)
 
     def install_with_conflicts(self, step: Install, *, mirrors: bool) -> OpResult[None]:
         """存在冲突时一并卸载已安装的目标包，确认清理完成后普通安装。"""
