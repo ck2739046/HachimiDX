@@ -43,6 +43,7 @@ TEXT = {
     "upgrade": "正在为 {path} 升级 pip 和 wheel…",
     "upgrade_success": "pip 和 wheel 升级成功。",
     "upgrade_warning": "pip 和 wheel 升级失败{status}，将继续安装。",
+    "upgrade_failed": "工具升级失败（返回码 {status}）。",
     "removing": "正在恢复 DML 原件并卸载旧推理后端…",
     "restore_warning": "无法恢复 Ultralytics 原件，将继续重装。",
     "installing": "正在安装依赖…",

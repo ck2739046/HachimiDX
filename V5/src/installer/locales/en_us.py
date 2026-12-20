@@ -43,6 +43,7 @@ TEXT = {
     "upgrade": "Upgrading pip and wheel for {path}…",
     "upgrade_success": "Upgraded pip and wheel.",
     "upgrade_warning": "Could not upgrade pip and wheel{status}. Continuing installation.",
+    "upgrade_failed": "Tool upgrade failed (exit code {status}).",
     "removing": "Restoring original DML files and removing existing backends…",
     "restore_warning": "Could not restore Ultralytics files. Continuing.",
     "installing": "Installing dependencies…",

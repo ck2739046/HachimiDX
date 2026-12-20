@@ -179,7 +179,17 @@ class Runner:
                 self.notify("install_success")
             return result
 
-        flags = ("--upgrade",) if upgrade else ()
+        if upgrade:
+            flags = ("--upgrade",)
+            failure_code = "upgrade_failed"
+            success_code = "upgrade_success"
+            retry_code = "upgrade_retry"
+        else:
+            flags = ()
+            failure_code = "install_failed"
+            success_code = "install_success"
+            retry_code = "retry"
+
         sources = PYPI_MIRRORS
 
         # 特例: Torch 使用独立的 wheel 索引
@@ -206,14 +216,14 @@ class Runner:
                 *flags,                       # 额外的 pip 参数
                 "--no-warn-script-location",  # 避免 pip 打印脚本位置警告
                 *source,                      # 指定 PyPI 源
+                failure_code=failure_code,
             )
             # fmt: on
             if result.is_ok:
-                self.notify("upgrade_success" if upgrade else "install_success")
+                self.notify(success_code)
                 return result
             # 最后一次失败交给上层决定是中止安装还是继续。
             if index < len(sources) - 1:
-                retry_code = "upgrade_retry" if upgrade else "retry"
                 next_url = sources[index + 1][1]
                 self.notify(retry_code, url=next_url, failure=result)
         return result
