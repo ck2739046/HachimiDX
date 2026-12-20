@@ -1,10 +1,12 @@
+from math import ceil
+
 from shared.op_result import Issue
 
 from ..hardware.nvidia import GPU
 from .models import Candidate
 from .onnx import cuda
 
-MIN_MIB = 2.8 * 1024
+MIN_MIB = ceil(2.8 * 1024)
 
 
 def tensorrt(gpu: GPU) -> Candidate:
@@ -16,7 +18,9 @@ def tensorrt(gpu: GPU) -> Candidate:
     if gpu.vram_mib is None:
         reason = Issue("unknown_specs")
     elif gpu.vram_mib < MIN_MIB:
-        reason = Issue("low_memory", params={"mib": gpu.vram_mib})
+        reason = Issue(
+            "low_memory", params={"mib": gpu.vram_mib, "minimum_mib": MIN_MIB}
+        )
     else:
         return candidate
 

@@ -35,7 +35,7 @@ TEXT = {
     "unknown_specs": "Required GPU information is missing.",
     "low_sm": "Compute capability below {minimum}.",
     "low_driver": "Update the GPU driver to {minimum} or newer.",
-    "low_memory": "VRAM is {actual:.1f} GB ({mib} MiB). At least 2.8 GB (2868 MiB) is required.",
+    "low_memory": "VRAM is {actual:.1f} GB ({mib} MiB). At least {minimum:.1f} GB ({minimum_mib} MiB) is required.",
     "low_d3d": "Direct3D 12 feature level 12_0 is required.",
     "no_compute": "No usable Vulkan compute queue.",
     "probe_failed": "{api} probe failed.",

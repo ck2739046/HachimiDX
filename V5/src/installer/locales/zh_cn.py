@@ -35,7 +35,7 @@ TEXT = {
     "unknown_specs": "缺少必要的显卡信息。",
     "low_sm": "计算能力低于 {minimum}。",
     "low_driver": "请升级到 {minimum} 或更高版本的显卡驱动。",
-    "low_memory": "实际显存 {actual:.1f} GB（{mib} MiB），最低要求 2.8 GB（2868 MiB）。",
+    "low_memory": "实际显存 {actual:.1f} GB（{mib} MiB），最低要求 {minimum:.1f} GB（{minimum_mib} MiB）。",
     "low_d3d": "需要 Direct3D 12 功能级别 12_0。",
     "no_compute": "没有可用的 Vulkan 计算队列。",
     "probe_failed": "{api} 探测失败。",

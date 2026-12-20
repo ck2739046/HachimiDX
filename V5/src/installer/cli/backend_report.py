@@ -71,6 +71,7 @@ def render(ui, report: Report) -> None:
         params = dict(card.reason.params)
         if card.reason.code == "low_memory":
             params["actual"] = gb(params["mib"])
+            params["minimum"] = gb(params["minimum_mib"])
         cause = ui.tr(card.reason.code, **params)
         reason_line = ui.tr("reason", reason=cause)
         print(yellow("      " + reason_line))
