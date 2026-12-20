@@ -13,15 +13,17 @@ def _cleanup_failed_install(
     runner: Runner, *, wheel_started: bool, runtime_started: bool
 ) -> None:
     """只清理本次已开始部署的组件，清理失败另行报告，保留安装失败的原始原因。"""
+    if wheel_started or runtime_started:
+        runner.notify("cleaning")
     if runtime_started:
         remove_result = runtime.remove(runner)
         if not remove_result.is_ok:
-            runner.notify("cleanup", failure=remove_result)
+            runner.notify("runtime_cleanup_warning", failure=remove_result)
 
     if wheel_started:
         uninstall_result = runner.uninstall(("tensorrt",))
         if not uninstall_result.is_ok:
-            runner.notify("cleanup", failure=uninstall_result)
+            runner.notify("uninstall_warning", failure=uninstall_result)
 
 
 def install(runner: Runner) -> OpResult[None]:
@@ -42,6 +44,7 @@ def install(runner: Runner) -> OpResult[None]:
         if not download_result.is_ok:
             return download_result
 
+        runner.notify("extracting")
         extract_result = extract(archive_path)
         if not extract_result.is_ok:
             return extract_result
@@ -55,20 +58,25 @@ def install(runner: Runner) -> OpResult[None]:
             str(wheel_path),
             "--no-deps",
             "--force-reinstall",
+            failure_code="trt_wheel_failed",
         )
         if not pip_result.is_ok:
             return pip_result
 
+        runner.notify("trt_wheel_success")
+        runner.notify("deploying")
         runtime_started = True
         deploy_result = runtime.deploy(runner, staged_runtime)
         if not deploy_result.is_ok:
             return deploy_result
 
         # 正常启动解释器并成功创建 Builder，才算部署完成。
+        runner.notify("verifying")
         verify_result = runtime.verify(runner)
         if not verify_result.is_ok:
             return verify_result
         install_complete = True
+        runner.notify("trt_success")
         return ok()
     finally:
         try:
@@ -82,4 +90,4 @@ def install(runner: Runner) -> OpResult[None]:
             # 即使清理已装组件时再次发生异常，也要尝试删除下载目录。
             cleanup_result = runtime.remove_tree(temp_dir)
             if not cleanup_result.is_ok:
-                runner.notify("cleanup", failure=cleanup_result)
+                runner.notify("temp_cleanup_warning", failure=cleanup_result)

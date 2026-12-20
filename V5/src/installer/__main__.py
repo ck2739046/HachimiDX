@@ -1,15 +1,15 @@
 import ctypes
-import logging
 import subprocess
 import sys
+import traceback
 from datetime import datetime
 from pathlib import Path
 
 from shared.layout import Layout
-from shared.op_result import err
+from shared.op_result import OpResult, err
 
 from .cli import console_journal
-from .cli.color import red
+from .cli.color import cyan, red
 from .cli.menu import Console
 from .cli.pause import pause
 from .workflow import run
@@ -66,10 +66,7 @@ def main(args: list[str]) -> int:
         # 处理安装结果
         if not result.is_ok:
             # 安装失败，打印日志路径和诊断信息
-            ui.separator()
-            print(red(ui.tr("log", path=log)))
-            ui.diagnostic(result)
-            ui.separator()
+            ui.notify("fatal", failure=result)
             status = 1
         elif result.value is True:
             # 安装成功，启动 HachimiDX
@@ -85,15 +82,12 @@ def main(args: list[str]) -> int:
             should_pause = True
 
     except (KeyboardInterrupt, EOFError):
-        ui.separator()
-        print(red(ui.tr("interrupted")))
-        print(ui.tr("log", path=log))
+        ui.notify("interrupted")
+        print(cyan(ui.tr("log", path=log)))
         status = 1
-    except Exception as exc:
-        ui.separator()
+    except Exception as exc:  # noqa: BLE001 — 入口统一记录意外异常和完整堆栈。
         failure = err("Installer error", code="unexpected", error_raw=exc)
-        ui.diagnostic(failure)
-        logging.getLogger(__name__).exception(ui.tr("log", path=log))
+        ui.notify("fatal", failure=failure, stack=traceback.format_exc())
         status = 1
 
     finally:
@@ -102,12 +96,12 @@ def main(args: list[str]) -> int:
             journal.finish()
         except (OSError, ValueError) as exc:
             ui.separator()
-            print(f"Log error / 日志错误 — {log} — {exc!r}")
+            print(red("Log error / 日志错误") + f" — {log} — {exc!r}")
             status = 1
             should_pause = True
 
     if should_pause:
-        pause()
+        pause(colored=True)
     return status
 
 

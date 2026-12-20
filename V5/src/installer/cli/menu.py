@@ -1,5 +1,6 @@
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from shared.op_result import OpResult, format_op_result
@@ -9,6 +10,29 @@ from ..backends.models import Choice, Report
 from ..locales import en_us, zh_cn
 from .backend_menu import select
 from .color import cyan, green, note_on_hint, red, yellow
+
+# 默认用青色。版本和命令用 str 保留原文，不加 ANSI 颜色。
+_MESSAGE_COLORS = {
+    "edition": str,
+    "command": str,
+    "install_success": green,
+    "upgrade_success": green,
+    "uninstall_success": green,
+    "conflicts_cleared": green,
+    "dml_success": green,
+    "trt_wheel_success": green,
+    "trt_success": green,
+    "encoder": green,
+    "done": green,
+    "runtime_cleanup_warning": yellow,
+    "temp_cleanup_warning": yellow,
+    "restore_warning": yellow,
+    "encoder_warning": yellow,
+    "receipt_warning": yellow,
+    "cpu_unknown": yellow,
+    "launch_failed": yellow,
+    "interrupted": yellow,
+}
 
 
 class Console:
@@ -56,6 +80,43 @@ class Console:
         formatted_diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
         print(formatted_diagnostic)
 
+    def _print_error(self, failure: OpResult) -> None:
+        # 用具体原因作标题，避免在“依赖安装失败”前重复显示“安装失败”。
+        cause = failure
+        if (
+            failure.issues
+            and failure.issues[0].code == "failed"
+            and failure.inner is not None
+        ):
+            cause = failure.inner
+
+        diagnostic = format_op_result(cause, tr=self.tr)
+        title, _, details = diagnostic.partition("\n")
+        print(red(title))
+        if details:
+            print(details)
+        if cause is not failure:
+            # 包装层的调用位置和原始信息也要保留在跟屏日志中。
+            wrapper = replace(
+                failure, issues=failure.issues[1:], error_msg="", inner=None
+            )
+            self.diagnostic(wrapper)
+
+    def _print_pip_warning(self, code: str, failure: OpResult, **params) -> None:
+        # 创建进程或检查解释器失败时没有 pip 返回码，直接保留原始诊断。
+        status_suffix = ""
+        if failure.issues:
+            issue = failure.issues[0]
+            status = issue.params.get("status")
+            if status is not None:
+                status_suffix = self.tr("status_suffix", status=status)
+                # 本次失败已并入警告，只省略重复的标题。
+                failure = replace(failure, issues=failure.issues[1:], error_msg="")
+
+        message = self.tr(code, status=status_suffix, **params)
+        print(yellow(message))
+        self.diagnostic(failure)
+
     def _print_progress(self, completed_bytes: int, total_bytes: int) -> None:
         # 服务端没有返回文件大小时，total_bytes 为 0，只显示已下载量。
         completed_mib = completed_bytes / 1024 / 1024
@@ -76,38 +137,41 @@ class Console:
         if code == "pip_stderr":
             line = params["line"]
             if line.startswith("ERROR:"):
+                # pip 仍在运行，最终结果可能是换源重试或非致命警告。
                 self.separator()
-                line = red(line)
             elif line.startswith("WARNING:"):
-                line = yellow(line)
+                body, newline, _ = line.partition("\n")
+                line = yellow(body) + newline
             print(line, end="", flush=True)
             return
 
         self.separator()
-        # 打印错误诊断
-        if failure is not None:
-            # (可选) 多打印一条警告标题
-            if code != "diagnostic":
-                warning_title = self.tr("warning")
-                message = self.tr(code, **params)
-                print(yellow(f"{warning_title} — {message}"))
-            # 打印错误诊断信息
-            self.diagnostic(failure)
-            # 打印日志路径
-            print(self.tr("log", path=self.log))
+        color = _MESSAGE_COLORS.get(code, cyan)
+        if failure is None:
+            message = self.tr(code, **params)
+            print(color(message))
+            if code == "command":
+                # 后面由 pip 直接输出，提前分段。
+                self.separator()
             return
 
-        # 打印普通消息
-        if code in ("done", "encoder"):
-            color = green
-        elif code == "retry":
-            color = yellow
+        if code == "fatal":
+            self._print_error(failure)
+            if "stack" in params:
+                print(params["stack"], end="")
+        elif code in ("retry", "upgrade_retry", "upgrade_warning", "uninstall_warning"):
+            self._print_pip_warning(code, failure, **params)
         else:
-            color = cyan
-        message = self.tr(code, **params)
-        print(color(message))
-        if code == "command":
-            # 下一段由 pip 直接写到控制台。
+            message = self.tr(code, **params)
+            warning_title = self.tr("warning")
+            print(color(f"{warning_title} — {message}"))
+            self.diagnostic(failure)
+
+        # 换源时下一个命令紧随其后，日志路径只在最终结果处显示。
+        if code not in ("retry", "upgrade_retry"):
+            log_message = self.tr("log", path=self.log)
+            print(cyan(log_message))
+        if code == "fatal":
             self.separator()
 
     def choose(self, title, options, default_option_index=0, note="") -> int | None:
@@ -179,7 +243,8 @@ class Console:
             answer = input(input_prompt).strip()
             # 直接回车，选择默认选项
             if not answer:
-                print(note_on_hint(input_prompt, default_option_selected_msg))
+                selected = green(default_option_selected_msg)
+                print(note_on_hint(input_prompt, selected))
                 return default_option_index
             # exit
             if answer == "0":
@@ -196,7 +261,7 @@ class Console:
     def _print_options(text, options, default_option_index) -> None:
         for index, option in enumerate(options):
             # 默认选项后面增加 marker 提示
-            marker = text["default"] if index == default_option_index else ""
+            marker = green(text["default"]) if index == default_option_index else ""
             # 打印的选项索引从 1 开始
             # 因为 0 是固定 exit
             print(f"{index + 1}. {option}{marker}")
@@ -209,15 +274,15 @@ class Console:
         self.text = (zh_cn.TEXT, en_us.TEXT)[answer]
         return (Language.ZH, Language.EN)[answer]
 
-    def _yes_no(self, key, default=0) -> bool | None:
+    def _yes_no(self, title: str, default: int = 0) -> bool | None:
         options = [self.tr("yes"), self.tr("no")]
-        answer = self.choose(self.tr(key), options, default)
+        answer = self.choose(title, options, default)
         if answer is None:  # 用户选择了 exit
             return None
         return answer == 0  # 0 = yes, 1 = no
 
     def ask_enable_mirrors(self) -> bool | None:
-        return self._yes_no("pypi_mirrors")
+        return self._yes_no(self.tr("pypi_mirrors"))
 
     def ask_action(self) -> str | None:
         answer = self.choose(
@@ -229,11 +294,13 @@ class Console:
 
     def ask_confirm(self) -> bool | None:
         # 重装会卸载旧后端，直接按回车默认取消。
-        return self._yes_no("confirm", default=1)
+        warning = yellow(self.tr("reinstall_warning"))
+        question = self.tr("confirm")
+        return self._yes_no(f"{warning}\n{question}", default=1)
 
     def ask_backend(self, reports: list[Report]) -> Choice | None:
         return select(self, reports)
 
     def ask_open_app(self) -> bool:
         # 安装已经完成，选 0 和选“否”都表示不启动主程序。
-        return bool(self._yes_no("launch"))
+        return bool(self._yes_no(self.tr("launch")))

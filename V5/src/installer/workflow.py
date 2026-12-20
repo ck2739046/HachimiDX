@@ -60,7 +60,14 @@ def _remove_old_backend(plan: Plan, runner: Runner) -> OpResult[None]:
     uninstall_result = runner.uninstall(plan.uninstall)
     if not uninstall_result.is_ok:
         return uninstall_result
-    return runtime.remove(runner)
+    runner.notify("uninstall_success")
+
+    remove_result = runtime.remove(runner)
+    if not remove_result.is_ok:
+        return err(
+            "Cannot remove TensorRT runtime", code="runtime_remove", inner=remove_result
+        )
+    return ok()
 
 
 def execute(plan: Plan, runner: Runner) -> OpResult[None]:
@@ -93,7 +100,10 @@ def execute(plan: Plan, runner: Runner) -> OpResult[None]:
         return legacy_trt.install(runner)
     if plan.dml:
         runner.notify("applying")
-        return dml.patch(runner)
+        patch_result = dml.patch(runner)
+        if not patch_result.is_ok:
+            return err("DirectML patch failed", code="dml_failed", inner=patch_result)
+        runner.notify("dml_success")
     return ok()
 
 
@@ -144,7 +154,7 @@ def _upgrade_tools(runner: Runner, is_lite: bool) -> None:
         runner.notify("upgrade", path=exe)
         result = runner.check_python(exe, minor)
         if result.is_ok:
-            result = runner.install(exe, tools, "--upgrade")
+            result = runner.install(exe, tools, upgrade=True)
         if not result.is_ok:
             runner.notify("upgrade_warning", failure=result)
 

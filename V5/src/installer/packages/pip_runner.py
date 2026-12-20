@@ -136,7 +136,9 @@ class Runner:
             for line in stream:
                 self.notify("pip_stderr", line=line)
 
-    def run_pip(self, exe: Path, *args: str) -> OpResult[None]:
+    def run_pip(
+        self, exe: Path, *args: str, failure_code: str = "install_failed"
+    ) -> OpResult[None]:
         cmd = [str(exe), "-m", "pip", *args]
         display_command = subprocess.list2cmdline(cmd)
         self.notify("command", cmd=display_command)
@@ -159,18 +161,25 @@ class Runner:
             return err(
                 "Cannot run pip", code="pip_failed", path=exe, error_raw=(cmd, exc)
             )
-        self.notify("exit_code", status=proc.returncode)
         if proc.returncode != 0:
-            return err("pip failed", code="pip_failed", path=exe, error_raw=proc)
+            # 失败是否会中止安装由调用方决定。进程未启动时没有返回码。
+            return err(
+                "pip failed", code=failure_code, status=proc.returncode, error_raw=proc
+            )
         return ok()
 
-    def install(self, exe: Path, step: Install, *flags: str) -> OpResult[None]:
-
+    def install(
+        self, exe: Path, step: Install, *, upgrade: bool = False
+    ) -> OpResult[None]:
         # 特例: Ela 使用本地 wheel 安装, --no-index 禁止联网补依赖或切换镜像
         if step.source == "ela":
             wheel_path = self.layout.assets / step.packages[0]
-            return self.run_pip(exe, "install", "--no-index", str(wheel_path))
+            result = self.run_pip(exe, "install", "--no-index", str(wheel_path))
+            if result.is_ok:
+                self.notify("install_success")
+            return result
 
+        flags = ("--upgrade",) if upgrade else ()
         sources = PYPI_MIRRORS
 
         # 特例: Torch 使用独立的 wheel 索引
@@ -190,9 +199,6 @@ class Runner:
             sources = sources[-1:]
 
         for index, source in enumerate(sources):
-            # 第二次循环开始，打印 retry 提示
-            if index > 0:
-                self.notify("retry", url=source[1])
             # fmt: off
             result = self.run_pip(
                 exe,                          # python.exe
@@ -204,17 +210,25 @@ class Runner:
             )
             # fmt: on
             if result.is_ok:
+                self.notify("upgrade_success" if upgrade else "install_success")
                 return result
-            # 某次安装失败后，如果后面还有备选源，立刻打印本次失败诊断
-            # 如果是最后一个源，就不在这里打印
-            # 因为上层会在最终失败时打印诊断，避免重复打印
+            # 最后一次失败交给上层决定是中止安装还是继续。
             if index < len(sources) - 1:
-                self.notify("diagnostic", failure=result)
+                retry_code = "upgrade_retry" if upgrade else "retry"
+                next_url = sources[index + 1][1]
+                self.notify(retry_code, url=next_url, failure=result)
         return result
 
-    def uninstall(self, packages: Iterable[str]) -> OpResult[None]:
+    def uninstall(
+        self, packages: Iterable[str], *, conflicts: bool = False
+    ) -> OpResult[None]:
+        failure_code = "conflict_uninstall_failed" if conflicts else "uninstall_failed"
         return self.run_pip(
-            self.layout.inference_python_exe, "uninstall", "-y", *packages
+            self.layout.inference_python_exe,
+            "uninstall",
+            "-y",
+            *packages,
+            failure_code=failure_code,
         )
 
     def get_installed_pkgs(self) -> OpResult[set[str]]:
@@ -260,7 +274,7 @@ class Runner:
             # 如果有目标包当前已安装，也一并卸载掉，确保干净安装
             to_remove.update(before.intersection(normalized_targets))
             # 执行卸载
-            result = self.uninstall(sorted(to_remove))
+            result = self.uninstall(sorted(to_remove), conflicts=True)
             if not result.is_ok:
                 return result
             # 卸载后，再次获取已安装的包集合
@@ -277,5 +291,6 @@ class Runner:
                     code="conflicts",
                     error_raw=remaining,
                 )
+            self.notify("conflicts_cleared")
         # 正常安装目标包
         return self.install(self.layout.inference_python_exe, step)

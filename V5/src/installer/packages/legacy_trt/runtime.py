@@ -37,7 +37,7 @@ def remove(runner: Runner) -> OpResult[None]:
 def deploy(runner: Runner, stage: Path) -> OpResult[None]:
     remove_result = remove(runner)
     if not remove_result.is_ok:
-        return remove_result
+        return err("Cannot deploy TensorRT", code="deploy", inner=remove_result)
 
     # DLL 就位后再写 current.txt。sitecustomize.py 通过它找到对应版本的 lib。
     root = _runtime_root(runner)
