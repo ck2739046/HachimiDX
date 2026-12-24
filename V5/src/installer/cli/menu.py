@@ -41,6 +41,7 @@ class Console:
         self.text = en_us.TEXT  # 默认英语
         self._cursor_position = cursor_position
         self._after_separator = None
+        self._line_open = False
 
     def tr(self, key: str, **params) -> str:
         if key not in self.text:
@@ -51,12 +52,17 @@ class Console:
 
     def separator(self) -> None:
         # pip 可能还没写 stdout 就报错或被中断。光标没动时复用命令下方的分隔线。
+        cursor = self._cursor_position() if self._cursor_position else None
         if (
-            self._cursor_position is not None
-            and self._after_separator is not None
-            and self._cursor_position() == self._after_separator
+            cursor is not None
+            and cursor == self._after_separator
+            and not self._line_open
         ):
             return
+        # 进度刷新和 pip 最后一行可能未换行。先结束当前行，再留一个空行。
+        if self._line_open or (cursor is not None and cursor[0] != 0):
+            print()
+        self._line_open = False
         print("\n-----\n", flush=True)
         if self._cursor_position is not None:
             self._after_separator = self._cursor_position()
@@ -69,7 +75,7 @@ class Console:
             print(yellow(f"Warning / 警告 — {path} — {exc!r}"))
             print("HachimiDX")
         else:
-            print(cyan(title))
+            print(cyan(title.rstrip("\r\n")))
 
     def diagnostic(self, failure: OpResult, prefix: str = "") -> None:
         # 旧版错误展示逻辑的注释，现已改为整段黄色输出。
@@ -91,6 +97,7 @@ class Console:
 
         # 回到本行开头刷新进度，避免每个数据块都打印一行。
         print("\r" + message, end="", flush=True)
+        self._line_open = True
 
     def notify(self, code: str, *, failure: OpResult | None = None, **params) -> None:
         if code == "progress":
@@ -106,6 +113,7 @@ class Console:
                 body, newline, _ = line.partition("\n")
                 line = yellow(body) + newline
             print(line, end="", flush=True)
+            self._line_open = not line.endswith("\n")
             return
 
         self.separator()
