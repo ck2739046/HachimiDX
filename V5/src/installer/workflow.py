@@ -99,12 +99,10 @@ def execute(
 
     runner.notify("installing")
     if mode != "reinstall_full":
-        for step in main_packages(is_lite=mode == "install_lite"):
-            result = runner.install(
-                runner.layout.main_python_exe, step, mirrors=mirrors
-            )
-            if not result.is_ok:
-                return result
+        step = main_packages(is_lite=mode == "install_lite")
+        result = runner.install(runner.layout.main_python_exe, step, mirrors=mirrors)
+        if not result.is_ok:
+            return result
 
     if choice is None:
         return ok()

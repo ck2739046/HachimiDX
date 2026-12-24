@@ -59,9 +59,9 @@ class Install:
     conflicts: tuple[str, ...] = ()
 
 
-def main_packages(is_lite: bool) -> tuple[Install, ...]:
+def main_packages(is_lite: bool) -> Install:
     packages = MAIN if is_lite else (*MAIN, OPENCV)
-    return (Install(packages),)
+    return Install(packages)
 
 
 def inference_packages(choice: Choice) -> tuple[Install, ...]:
