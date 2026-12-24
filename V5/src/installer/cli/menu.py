@@ -126,7 +126,7 @@ class Console:
                 self.separator()
             return
 
-        if code not in ("fatal", "cpu_unknown"):
+        if code not in ("fatal", "cpu_unknown", "launch_failed"):
             print(yellow(self.tr(code, **params)))
         self.diagnostic(failure)
         if "stack" in params:

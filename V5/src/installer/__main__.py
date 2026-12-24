@@ -25,8 +25,8 @@ def launch(layout: Layout, ui: Console) -> bool:
         subprocess.Popen([str(exe)], cwd=layout.root)
     except OSError as exc:
         # 依赖已安装成功，启动失败只需提示用户。
-        failure = err("Launch failed", error_raw=exc)
-        ui.notify("launch_failed", path=exe, failure=failure)
+        failure = err("Launch failed", code="launch_failed", path=exe, error_raw=exc)
+        ui.notify("launch_failed", failure=failure)
         return False
     return True
 
