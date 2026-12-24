@@ -33,7 +33,12 @@ def install(runner: Runner) -> OpResult[None]:
     try:
         temp_dir = Path(tempfile.mkdtemp(dir=runner.layout.temp, prefix="trt-"))
     except OSError as exc:
-        return err("Cannot prepare TensorRT directory", code="temp", error_raw=exc)
+        return err(
+            "Cannot prepare TensorRT directory",
+            code="temp",
+            path=exc.filename or runner.layout.temp,
+            error_raw=exc,
+        )
 
     # pip 和 DLL 部署都可能只完成一部分，因此调用前就标记该步骤已开始。
     wheel_started = False

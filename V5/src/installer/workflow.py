@@ -209,7 +209,9 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
     try:
         layout.temp.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        return err("Cannot create temp directory", code="temp", error_raw=exc)
+        return err(
+            "Cannot create temp directory", code="temp", path=layout.temp, error_raw=exc
+        )
 
     # 选择操作前只升级工具。此时退出菜单不会卸载旧后端。
     runner = Runner(layout, ui.notify)

@@ -85,7 +85,7 @@ TEXT = {
     "version": "Cannot read or validate {path}.",
     "missing": "Missing file {path}.",
     "invalid_plan": "Invalid backend or dependency set.",
-    "temp": "Cannot create the temporary installation directory.",
+    "temp": "Cannot create the temporary installation directory {path}.",
     "query": "Subprocess check failed. Check {path} and its dependencies.",
     "python_version": "{path} must be Python {version}.",
     "pip_failed": "Could not run pip with {path}.",

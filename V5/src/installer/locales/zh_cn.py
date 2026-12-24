@@ -85,7 +85,7 @@ TEXT = {
     "version": "无法读取或校验版本文件 {path}。",
     "missing": "缺少文件 {path}。",
     "invalid_plan": "后端与依赖组合无效。",
-    "temp": "无法创建安装临时目录。",
+    "temp": "无法创建安装临时目录 {path}。",
     "query": "子进程检查失败，请检查 {path} 及其依赖。",
     "python_version": "{path} 必须为 Python {version}。",
     "pip_failed": "无法执行 {path} 的 pip 命令。",
