@@ -16,13 +16,7 @@ from .packages import legacy_trt
 from .packages.dml import patch as dml
 from .packages.legacy_trt import runtime
 from .packages.pip_runner import Runner
-from .packages.requirements import (
-    ELA,
-    REMOVE,
-    Install,
-    inference_packages,
-    main_packages,
-)
+from .packages.requirements import REMOVE, Install, inference_packages, main_packages
 
 if TYPE_CHECKING:
     from .cli.menu import Console
@@ -50,8 +44,6 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
 
     layout = runner.layout
     required_files = [layout.main_python_exe]
-    if mode != "reinstall_full":
-        required_files.append(layout.assets / ELA)
     if mode != "install_lite":
         required_files.append(layout.inference_python_exe)
     if choice is not None and choice.backend == Backend.DML:

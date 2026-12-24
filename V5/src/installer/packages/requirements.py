@@ -5,10 +5,11 @@ from shared.receipt import Backend
 
 from ..backends.models import Build, Choice
 
-# 主程序使用 Python 3.15。先安装 Qt，再从 assets 加载 Ela wheel。
+# 主程序使用 Python 3.15，Full 和 Lite 共用下列包。
 MAIN = (
     "PyQt6==6.7.1",
     "PyQt6-Qt6==6.7.3",
+    "PyQt6-ElaWidgetTools==0.15.0",
     "pywin32==312",
     "psutil==7.2.2",
     "pydantic==2.14.4",
@@ -18,10 +19,6 @@ MAIN = (
     "matplotlib==3.11.2",
 )
 OPENCV = "opencv-python==5.1.0.95"
-ELA = (
-    "pyqt6-elawidgettools-0.15.0/wheel/"
-    "pyqt6_elawidgettools-0.15.0-cp38-abi3-win_amd64.whl"
-)
 
 # 推理环境使用 Python 3.11，各后端共用下列包。
 COMMON = (
@@ -58,13 +55,13 @@ class Install:
     """一次 pip 安装。packages 可带版本号，conflicts 只写互斥的包名。"""
 
     packages: tuple[str, ...]
-    source: Literal["pypi", "ela", "nvidia"] | Build = "pypi"
+    source: Literal["pypi", "nvidia"] | Build = "pypi"
     conflicts: tuple[str, ...] = ()
 
 
 def main_packages(is_lite: bool) -> tuple[Install, ...]:
     packages = MAIN if is_lite else (*MAIN, OPENCV)
-    return (Install(packages), Install((ELA,), source="ela"))
+    return (Install(packages),)
 
 
 def inference_packages(choice: Choice) -> tuple[Install, ...]:

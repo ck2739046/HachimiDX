@@ -176,14 +176,6 @@ class Runner:
             if not result.is_ok:
                 return result
 
-        # 特例: Ela 使用本地 wheel 安装, --no-index 禁止联网补依赖或切换镜像
-        if step.source == "ela":
-            wheel_path = self.layout.assets / step.packages[0]
-            result = self.run_pip(exe, "install", "--no-index", str(wheel_path))
-            if result.is_ok:
-                self.notify("install_success")
-            return result
-
         if upgrade:
             flags = ("--upgrade",)
             failure_code = "upgrade_failed"
