@@ -52,9 +52,7 @@ class PathManage:
     FFPROBE_EXE_PATH: Path = RESOURCES_DIR / "ffmpeg" / "bin" / "ffprobe.exe"
 
     MajdataView_EXE_PATH: Path = RESOURCES_DIR / "MajdataView" / "MajdataViewX.exe"
-    MajdataEdit_EXE_PATH: Path = (
-        RESOURCES_DIR / "MajdataEdit" / "MajdataEdit_NeoX.Desktop.exe"
-    )
+    MajdataEdit_EXE_PATH: Path = RESOURCES_DIR / "MajdataEdit" / "MajdataEdit-NeoX.exe"
 
     BPM_MEASURER_EXE_PATH: Path = RESOURCES_DIR / "BPM-Measurer" / "BPM-Measurer.exe"
 
