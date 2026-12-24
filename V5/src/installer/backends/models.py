@@ -22,6 +22,18 @@ class Choice:
     backend: Backend
     build: Build
 
+    @property
+    def is_compatible(self) -> bool:
+        if self.backend not in Backend or self.build not in Build:
+            return False
+        if self.backend in (Backend.TRT, Backend.CUDA):
+            return self.build in (Build.CU118, Build.CU130)
+        return self.build == Build.CPU
+
+    @property
+    def is_legacy_trt(self) -> bool:
+        return self.backend == Backend.TRT and self.build == Build.CU118
+
 
 @dataclass(frozen=True)
 class Candidate:

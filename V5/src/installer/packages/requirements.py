@@ -62,6 +62,11 @@ class Install:
     conflicts: tuple[str, ...] = ()
 
 
+def main_packages(is_lite: bool) -> tuple[Install, ...]:
+    packages = MAIN if is_lite else (*MAIN, OPENCV)
+    return (Install(packages), Install((ELA,), source="ela"))
+
+
 def inference_packages(choice: Choice) -> tuple[Install, ...]:
     build = Build(choice.build)
     if build == Build.CU118:

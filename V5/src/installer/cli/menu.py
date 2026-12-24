@@ -1,6 +1,7 @@
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 from shared.op_result import OpResult, format_op_result
 from shared.receipt import Language
@@ -239,7 +240,7 @@ class Console:
     def ask_enable_mirrors(self) -> bool | None:
         return self._yes_no(self.tr("pypi_mirrors"))
 
-    def ask_action(self) -> str | None:
+    def ask_action(self) -> Literal["install", "reinstall"] | None:
         answer = self.choose(
             self.tr("action"), [self.tr("install"), self.tr("reinstall")]
         )

@@ -1,36 +1,60 @@
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from shared.encoder import detect_encoder
 from shared.layout import Layout
 from shared.op_result import OpResult, err, ok
-from shared.receipt import InstallReceipt, Language, write_receipt
+from shared.receipt import Backend, InstallReceipt, Language, write_receipt
 from shared.version import AppInfo, read_version
 
+from .backends.models import Choice
 from .backends.recommend import recommend
 from .hardware.probe import probe
 from .packages import legacy_trt
 from .packages.dml import patch as dml
 from .packages.legacy_trt import runtime
 from .packages.pip_runner import Runner
-from .packages.requirements import ELA, Install
-from .plan import Plan, make_plan
+from .packages.requirements import (
+    ELA,
+    REMOVE,
+    Install,
+    inference_packages,
+    main_packages,
+)
 
 if TYPE_CHECKING:
     from .cli.menu import Console
 
 
-def preflight(plan: Plan, runner: Runner) -> OpResult[None]:
-    """在卸载或覆盖任何文件前，确认本次要用的解释器和本地资源都可用。"""
+Mode = Literal["lite", "install", "reinstall"]
+
+
+def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[None]:
+    """在卸载或覆盖任何文件前，检查依赖组合、解释器和本地资源。"""
+    if mode == "lite":
+        valid = choice is None
+    else:
+        valid = (
+            mode in ("install", "reinstall")
+            and choice is not None
+            and choice.is_compatible
+        )
+    if not valid:
+        return err(
+            "Invalid installation selection",
+            code="invalid_plan",
+            error_raw=(mode, choice),
+        )
+
     layout = runner.layout
     required_files = [layout.main_python_exe]
-    if not plan.is_reinstall:
+    if mode != "reinstall":
         required_files.append(layout.assets / ELA)
-    if not plan.is_lite:
+    if mode != "lite":
         required_files.append(layout.inference_python_exe)
-    if plan.dml:
+    if choice is not None and choice.backend == Backend.DML:
         required_files.extend(dml.sources())
         required_files.extend(dml.sources(restore=True))
 
@@ -40,14 +64,14 @@ def preflight(plan: Plan, runner: Runner) -> OpResult[None]:
                 f"Missing file {path}", code="missing", path=path, error_raw=path
             )
 
-    for exe, minor in environments(layout, lite=plan.is_lite):
+    for exe, minor in environments(layout, lite=mode == "lite"):
         result = runner.check_python(exe, minor)
         if not result.is_ok:
             return result
     return ok()
 
 
-def _remove_old_backend(plan: Plan, runner: Runner) -> OpResult[None]:
+def _remove_old_backend(runner: Runner) -> OpResult[None]:
     runner.notify("removing")
 
     # 尚未安装 Ultralytics 时也可能进入重装流程。恢复原件失败只警告。
@@ -56,7 +80,7 @@ def _remove_old_backend(plan: Plan, runner: Runner) -> OpResult[None]:
         runner.notify("restore_warning", failure=restore_result)
 
     # 后续卸载 pip 包或删除旧 TensorRT 运行库任一步失败，都停止安装。
-    uninstall_result = runner.uninstall(runner.layout.inference_python_exe, plan.uninstall)
+    uninstall_result = runner.uninstall(runner.layout.inference_python_exe, REMOVE)
     if not uninstall_result.is_ok:
         return uninstall_result
     runner.notify("uninstall_success")
@@ -69,36 +93,41 @@ def _remove_old_backend(plan: Plan, runner: Runner) -> OpResult[None]:
     return ok()
 
 
-def execute(plan: Plan, runner: Runner) -> OpResult[None]:
-    preflight_result = preflight(plan, runner)
+def execute(
+    runner: Runner, mode: Mode, choice: Choice | None, *, mirrors: bool
+) -> OpResult[None]:
+    preflight_result = preflight(runner, mode, choice)
     if not preflight_result.is_ok:
         return preflight_result
 
-    if plan.is_reinstall:
-        cleanup_result = _remove_old_backend(plan, runner)
+    if mode == "reinstall":
+        cleanup_result = _remove_old_backend(runner)
         if not cleanup_result.is_ok:
             return cleanup_result
 
-    # 先装主程序，再装推理环境。计划中没有安排的步骤自然跳过。
     runner.notify("installing")
-    for step in plan.main:
-        result = runner.install(
-            runner.layout.main_python_exe, step, mirrors=plan.mirrors
-        )
-        if not result.is_ok:
-            return result
+    if mode != "reinstall":
+        for step in main_packages(is_lite=mode == "lite"):
+            result = runner.install(
+                runner.layout.main_python_exe, step, mirrors=mirrors
+            )
+            if not result.is_ok:
+                return result
 
-    for step in plan.inference:
+    if choice is None:
+        return ok()
+
+    for step in inference_packages(choice):
         result = runner.install(
-            runner.layout.inference_python_exe, step, mirrors=plan.mirrors
+            runner.layout.inference_python_exe, step, mirrors=mirrors
         )
         if not result.is_ok:
             return result
 
     # 这两个后端在 pip 安装完成后还需要部署额外的文件。
-    if plan.legacy:
+    if choice.is_legacy_trt:
         return legacy_trt.install(runner)
-    if plan.dml:
+    if choice.backend == Backend.DML:
         runner.notify("applying")
         patch_result = dml.patch(runner)
         if not patch_result.is_ok:
@@ -107,17 +136,10 @@ def execute(plan: Plan, runner: Runner) -> OpResult[None]:
     return ok()
 
 
-def handoff(plan: Plan, language: Language, runner: Runner) -> None:
-    """只交接这次安装确定的设置。探测或写入失败时保留已装好的依赖。"""
-    selected_backend = None
-    if plan.choice is not None:
-        selected_backend = plan.choice.backend
-
-    # 用户可能临时用英文重装后端。此时主程序的语言和编码器都要保持原值。
-    app_language = None
+def handoff(runner: Runner, backend: Backend | None, language: Language | None) -> None:
+    """重装时不传语言，保留主程序原有的语言和编码器设置。"""
     encoder = None
-    if not plan.is_reinstall:
-        app_language = language
+    if language is not None:
         runner.notify("encoding")
         assets = runner.layout.assets
         ffmpeg = assets / "ffmpeg/bin/ffmpeg.exe"
@@ -131,8 +153,8 @@ def handoff(plan: Plan, language: Language, runner: Runner) -> None:
 
     receipt = InstallReceipt(
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
-        language=app_language,
-        model_backend=selected_backend,
+        language=language,
+        model_backend=backend,
         ffmpeg_hw_encoder=encoder,
     )
     write_result = write_receipt(runner.layout.receipt, receipt)
@@ -201,17 +223,19 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
 
     # 只有 Full 需要选择操作和推理后端
     choice = None
-    if not app_info.is_lite:
-        # ask action
+    mode: Mode
+    if app_info.is_lite:
+        # Lite 即使收到 reinstall 参数，也只安装主环境。
+        mode = "lite"
+    else:
         if action not in ("install", "reinstall"):
             action = ui.ask_action()
             if action is None:  # 用户选择了 exit
                 return ok()
 
-        # reinstall 操作需要额外确认
-        if action == "reinstall":  # noqa: SIM102
-            if not ui.ask_confirm():  # 用户选择了 exit
-                return ok()
+        mode = action
+        if mode == "reinstall" and not ui.ask_confirm():
+            return ok()
 
         # 提前探测各推理后端的硬件可用性
         ui.notify("detecting")
@@ -224,19 +248,12 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         if choice is None:  # 用户选择了 exit
             return ok()
 
-    # 所有选择都已确定，生成安装计划
-    plan_result = make_plan(app_info.edition, action, enable_mirrors, choice)
-    if not plan_result.is_ok:
-        return plan_result
-    plan = plan_result.value
-
-    # 执行安装计划
-    install_result = execute(plan, runner)
+    install_result = execute(runner, mode, choice, mirrors=enable_mirrors)
     if not install_result.is_ok:
         return err("Installation failed", code="failed", inner=install_result)
 
-    # 安装完成后，发布交接文件
-    handoff(plan, language, runner)
+    backend = choice.backend if choice is not None else None
+    handoff(runner, backend, language=None if mode == "reinstall" else language)
     ui.notify("done")
     launch_requested = ui.ask_open_app()
     return ok(launch_requested)
