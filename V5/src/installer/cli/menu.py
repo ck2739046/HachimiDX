@@ -18,6 +18,7 @@ _MESSAGE_COLORS = {
     "command": str,
     "install_success": green,
     "upgrade_success": green,
+    "restore_success": green,
     "uninstall_success": green,
     "conflicts_cleared": green,
     "dml_success": green,

@@ -62,15 +62,19 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
     return ok()
 
 
-def _remove_old_backend(runner: Runner) -> OpResult[None]:
-    runner.notify("removing")
-
+def _restore_dml_originals(runner: Runner) -> None:
     # 尚未安装 Ultralytics 时也可能进入重装流程。恢复原件失败只警告。
+    runner.notify("restoring")
     restore_result = dml.patch(runner, restore=True)
-    if not restore_result.is_ok:
+    if restore_result.is_ok:
+        runner.notify("restore_success")
+    else:
         runner.notify("restore_warning", failure=restore_result)
 
+
+def _remove_old_backend(runner: Runner) -> OpResult[None]:
     # 后续卸载 pip 包或删除旧 TensorRT 运行库任一步失败，都停止安装。
+    runner.notify("removing")
     uninstall_result = runner.uninstall(runner.layout.inference_python_exe, REMOVE)
     if not uninstall_result.is_ok:
         return uninstall_result
@@ -92,6 +96,7 @@ def execute(
         return preflight_result
 
     if mode == "reinstall_full":
+        _restore_dml_originals(runner)
         cleanup_result = _remove_old_backend(runner)
         if not cleanup_result.is_ok:
             return cleanup_result
