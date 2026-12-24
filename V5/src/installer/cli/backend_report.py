@@ -73,5 +73,7 @@ def render(ui, report: Report) -> None:
             params["actual"] = gb(params["mib"])
             params["minimum"] = gb(params["minimum_mib"])
         cause = ui.tr(card.reason.code, **params)
-        reason_line = ui.tr("reason", reason=cause)
-        print(yellow("      " + reason_line))
+        # 驱动提示已包含原因和升级建议，是完整的句子。
+        if card.reason.code != "low_driver":
+            cause = ui.tr("reason", reason=cause)
+        print(yellow("      " + cause))
