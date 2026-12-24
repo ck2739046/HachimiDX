@@ -16,14 +16,7 @@ from .console_input import quick_edit
 _MESSAGE_COLORS = {
     "edition": str,
     "command": str,
-    "install_success": green,
-    "upgrade_success": green,
-    "restore_success": green,
-    "uninstall_success": green,
     "conflicts_cleared": green,
-    "dml_success": green,
-    "trt_wheel_success": green,
-    "trt_success": green,
     "encoder": green,
     "done": green,
     "interrupted": yellow,
@@ -118,7 +111,9 @@ class Console:
 
         self.separator()
         if failure is None:
-            color = _MESSAGE_COLORS.get(code, cyan)
+            color = (
+                green if code.endswith("_success") else _MESSAGE_COLORS.get(code, cyan)
+            )
             message = self.tr(code, **params)
             print(color(message))
             if code == "command":

@@ -184,7 +184,7 @@ class Runner:
         else:
             flags = ()
             failure_code = "install_failed"
-            success_code = "install_success"
+            success_code = step.success_code
             retry_code = "retry"
 
         sources = PYPI_MIRRORS
@@ -217,7 +217,10 @@ class Runner:
             )
             # fmt: on
             if result.is_ok:
-                self.notify(success_code)
+                if isinstance(step.source, Build):
+                    self.notify(success_code, build=step.source.value)
+                else:
+                    self.notify(success_code)
                 return result
             # 最后一次失败交给上层决定是中止安装还是继续。
             if index < len(sources) - 1:
