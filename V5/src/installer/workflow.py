@@ -27,7 +27,8 @@ Mode = Literal["install_lite", "install_full", "reinstall_full"]
 
 def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[None]:
     """在卸载或覆盖任何文件前，检查依赖组合、解释器和本地资源。"""
-    if mode == "install_lite":
+    is_lite = mode == "install_lite"
+    if is_lite:
         valid = choice is None
     else:
         valid = (
@@ -42,10 +43,8 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
             error_raw=(mode, choice),
         )
 
-    layout = runner.layout
-    required_files = [layout.main_python_exe]
-    if mode != "install_lite":
-        required_files.append(layout.inference_python_exe)
+    envs = tuple(environments(runner.layout, lite=is_lite))
+    required_files = [exe for exe, _ in envs]
     if choice is not None and choice.backend == Backend.DML:
         required_files.extend(dml.sources())
         required_files.extend(dml.sources(restore=True))
@@ -56,7 +55,7 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
                 f"Missing file {path}", code="missing", path=path, error_raw=path
             )
 
-    for exe, minor in environments(layout, lite=mode == "install_lite"):
+    for exe, minor in envs:
         result = runner.check_python(exe, minor)
         if not result.is_ok:
             return result
