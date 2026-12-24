@@ -28,16 +28,16 @@ if TYPE_CHECKING:
     from .cli.menu import Console
 
 
-Mode = Literal["lite", "install", "reinstall"]
+Mode = Literal["install_lite", "install_full", "reinstall_full"]
 
 
 def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[None]:
     """在卸载或覆盖任何文件前，检查依赖组合、解释器和本地资源。"""
-    if mode == "lite":
+    if mode == "install_lite":
         valid = choice is None
     else:
         valid = (
-            mode in ("install", "reinstall")
+            mode in ("install_full", "reinstall_full")
             and choice is not None
             and choice.is_compatible
         )
@@ -50,9 +50,9 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
 
     layout = runner.layout
     required_files = [layout.main_python_exe]
-    if mode != "reinstall":
+    if mode != "reinstall_full":
         required_files.append(layout.assets / ELA)
-    if mode != "lite":
+    if mode != "install_lite":
         required_files.append(layout.inference_python_exe)
     if choice is not None and choice.backend == Backend.DML:
         required_files.extend(dml.sources())
@@ -64,7 +64,7 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
                 f"Missing file {path}", code="missing", path=path, error_raw=path
             )
 
-    for exe, minor in environments(layout, lite=mode == "lite"):
+    for exe, minor in environments(layout, lite=mode == "install_lite"):
         result = runner.check_python(exe, minor)
         if not result.is_ok:
             return result
@@ -100,14 +100,14 @@ def execute(
     if not preflight_result.is_ok:
         return preflight_result
 
-    if mode == "reinstall":
+    if mode == "reinstall_full":
         cleanup_result = _remove_old_backend(runner)
         if not cleanup_result.is_ok:
             return cleanup_result
 
     runner.notify("installing")
-    if mode != "reinstall":
-        for step in main_packages(is_lite=mode == "lite"):
+    if mode != "reinstall_full":
+        for step in main_packages(is_lite=mode == "install_lite"):
             result = runner.install(
                 runner.layout.main_python_exe, step, mirrors=mirrors
             )
@@ -226,15 +226,15 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
     mode: Mode
     if app_info.is_lite:
         # Lite 即使收到 reinstall 参数，也只安装主环境。
-        mode = "lite"
+        mode = "install_lite"
     else:
         if action not in ("install", "reinstall"):
             action = ui.ask_action()
             if action is None:  # 用户选择了 exit
                 return ok()
 
-        mode = action
-        if mode == "reinstall" and not ui.ask_confirm():
+        mode = "install_full" if action == "install" else "reinstall_full"
+        if mode == "reinstall_full" and not ui.ask_confirm():
             return ok()
 
         # 提前探测各推理后端的硬件可用性
@@ -253,7 +253,7 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         return err("Installation failed", code="failed", inner=install_result)
 
     backend = choice.backend if choice is not None else None
-    handoff(runner, backend, language=None if mode == "reinstall" else language)
+    handoff(runner, backend, language=None if mode == "reinstall_full" else language)
     ui.notify("done")
     launch_requested = ui.ask_open_app()
     return ok(launch_requested)
