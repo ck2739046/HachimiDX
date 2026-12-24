@@ -56,7 +56,7 @@ def _remove_old_backend(plan: Plan, runner: Runner) -> OpResult[None]:
         runner.notify("restore_warning", failure=restore_result)
 
     # 后续卸载 pip 包或删除旧 TensorRT 运行库任一步失败，都停止安装。
-    uninstall_result = runner.uninstall(plan.uninstall)
+    uninstall_result = runner.uninstall(runner.layout.inference_python_exe, plan.uninstall)
     if not uninstall_result.is_ok:
         return uninstall_result
     runner.notify("uninstall_success")
@@ -89,12 +89,9 @@ def execute(plan: Plan, runner: Runner) -> OpResult[None]:
             return result
 
     for step in plan.inference:
-        if step.conflicts:
-            result = runner.install_with_conflicts(step, mirrors=plan.mirrors)
-        else:
-            result = runner.install(
-                runner.layout.inference_python_exe, step, mirrors=plan.mirrors
-            )
+        result = runner.install(
+            runner.layout.inference_python_exe, step, mirrors=plan.mirrors
+        )
         if not result.is_ok:
             return result
 

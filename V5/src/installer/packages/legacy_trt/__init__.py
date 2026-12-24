@@ -21,7 +21,9 @@ def _cleanup_failed_install(
             runner.notify("runtime_cleanup_warning", failure=remove_result)
 
     if wheel_started:
-        uninstall_result = runner.uninstall(("tensorrt",))
+        uninstall_result = runner.uninstall(
+            runner.layout.inference_python_exe, ("tensorrt",)
+        )
         if not uninstall_result.is_ok:
             runner.notify("uninstall_warning", failure=uninstall_result)
 

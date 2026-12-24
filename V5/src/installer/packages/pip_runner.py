@@ -170,6 +170,12 @@ class Runner:
     def install(
         self, exe: Path, step: Install, *, mirrors: bool, upgrade: bool = False
     ) -> OpResult[None]:
+        # 清理只在首次安装前执行，切换镜像时不重复卸载。
+        if step.conflicts:
+            result = self._clear_conflicts(exe, step)
+            if not result.is_ok:
+                return result
+
         # 特例: Ela 使用本地 wheel 安装, --no-index 禁止联网补依赖或切换镜像
         if step.source == "ela":
             wheel_path = self.layout.assets / step.packages[0]
@@ -228,20 +234,20 @@ class Runner:
         return result
 
     def uninstall(
-        self, packages: Iterable[str], *, conflicts: bool = False
+        self, exe: Path, packages: Iterable[str], *, conflicts: bool = False
     ) -> OpResult[None]:
         failure_code = "conflict_uninstall_failed" if conflicts else "uninstall_failed"
         return self.run_pip(
-            self.layout.inference_python_exe,
+            exe,
             "uninstall",
             "-y",
             *packages,
             failure_code=failure_code,
         )
 
-    def get_installed_pkgs(self) -> OpResult[set[str]]:
+    def get_installed_pkgs(self, exe: Path) -> OpResult[set[str]]:
         # 获取已安装的包列表
-        result = self.query(self.layout.inference_python_exe, DISTRIBUTIONS)
+        result = self.query(exe, DISTRIBUTIONS)
         if not result.is_ok:
             return result
         installed_pkg_list = result.value
@@ -258,48 +264,51 @@ class Runner:
         installed_names = {_normalize_package_name(name) for name in installed_pkg_list}
         return ok(installed_names)
 
-    def install_with_conflicts(self, step: Install, *, mirrors: bool) -> OpResult[None]:
-        """存在冲突时一并卸载已安装的目标包，确认清理完成后普通安装。"""
+    def _clear_conflicts(self, exe: Path, step: Install) -> OpResult[None]:
+        """有冲突时一并卸载已安装的目标包，并在同一解释器中复查。"""
+
         # 卸载前，先获取当前已安装的包集合
-        result = self.get_installed_pkgs()
+        result = self.get_installed_pkgs(exe)
         if not result.is_ok:
             return result
         before = result.value
+
         # 规范化冲突包名 (假设 conflicts 本身不带版本号)
-        normalized_conflicts = {
-            _normalize_package_name(name) for name in step.conflicts
-        }
+        conflicts = {_normalize_package_name(name) for name in step.conflicts}
         # 如果有冲突包当前已安装，需要卸载掉
-        to_remove = before.intersection(normalized_conflicts)
-        if to_remove:
-            # 三个 ONNX Runtime 发行包共享 onnxruntime/ 目录
-            # 卸载冲突包可能删除目标包的文件，但目标包的发行记录仍然存在
-            # 导致 pip 认为目标包已经满足要求
-            # onnx 推荐的做法是卸载掉所有 ONNX Runtime 发行包，确保干净安装
-            normalized_targets = {
-                _normalize_package_name(package.partition("==")[0])
-                for package in step.packages
-            }
-            # 如果有目标包当前已安装，也一并卸载掉，确保干净安装
-            to_remove.update(before.intersection(normalized_targets))
-            # 执行卸载
-            result = self.uninstall(sorted(to_remove), conflicts=True)
-            if not result.is_ok:
-                return result
-            # 卸载后，再次获取已安装的包集合
-            result = self.get_installed_pkgs()
-            if not result.is_ok:
-                return result
-            after = result.value
-            # 检查卸载后，冲突包和目标包是否都已被清理掉
-            # after ∩ (conflicts ∪ targets)
-            remaining = after.intersection(normalized_conflicts | normalized_targets)
-            if remaining:
-                return err(
-                    "Packages remain after uninstall",
-                    code="conflicts",
-                    error_raw=remaining,
-                )
-            self.notify("conflicts_cleared")
-        # 正常安装目标包
-        return self.install(self.layout.inference_python_exe, step, mirrors=mirrors)
+        to_remove = before.intersection(conflicts)
+        if not to_remove:
+            return ok()
+
+        # 三个 ONNX Runtime 发行包共享 onnxruntime/ 目录
+        # 卸载冲突包可能删除目标包的文件，但目标包的发行记录仍然存在
+        # 导致 pip 误判目标包已安装
+        # onnx 推荐的做法是卸载掉所有 ONNX Runtime 发行包，确保干净安装
+        targets = {
+            _normalize_package_name(package.partition("==")[0])
+            for package in step.packages
+        }
+        # 如果有目标包当前已安装，也一并卸载掉，确保干净安装
+        to_remove.update(before.intersection(targets))
+        # 执行卸载
+        result = self.uninstall(exe, sorted(to_remove), conflicts=True)
+        if not result.is_ok:
+            return result
+
+        # 卸载后，再次获取已安装的包集合
+        result = self.get_installed_pkgs(exe)
+        if not result.is_ok:
+            return result
+        after = result.value
+        # 检查卸载后，冲突包和目标包是否都已被清理掉
+        # after ∩ (conflicts ∪ targets)
+        remaining = after.intersection(conflicts | targets)
+        if remaining:
+            return err(
+                "Packages remain after uninstall",
+                code="conflicts",
+                error_raw=remaining,
+            )
+        self.notify("conflicts_cleared")
+
+        return ok()
