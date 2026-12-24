@@ -24,6 +24,14 @@ def download(path: Path, notify: Callable) -> OpResult[None]:
             while chunk := response.read(_CHUNK_BYTES):
                 completed_bytes += out.write(chunk)
                 notify("progress", completed=completed_bytes, total=total_bytes)
+        # 分块读取时，连接提前结束可能只返回空字节串，不会抛出异常。
+        if completed_bytes < total_bytes:
+            return err(
+                "Incomplete TensorRT download",
+                code="download_incomplete",
+                missing=total_bytes - completed_bytes,
+                error_raw=(URL, path, completed_bytes, total_bytes),
+            )
         return ok()
     except (OSError, HTTPException, ValueError) as exc:
         return err(

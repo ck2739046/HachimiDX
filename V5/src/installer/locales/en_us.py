@@ -102,6 +102,7 @@ TEXT = {
     "patch": "Cannot replace {path}.",
     "archive": "Cannot extract the TensorRT wheel or DLLs.",
     "download_failed": "TensorRT ZIP download failed.",
+    "download_incomplete": "The TensorRT ZIP download ended {missing} bytes early.",
     "deploy": "TensorRT runtime deployment failed.",
     "builder": "TensorRT version or Builder check failed.",
     "cleanup": "Removal or cleanup failed.",

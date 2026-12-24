@@ -86,6 +86,8 @@ class Console:
         if total_bytes > 0:
             total_mib = total_bytes / 1024 / 1024
             percent = completed_bytes * 100 / total_bytes
+            if completed_bytes < total_bytes:
+                percent = min(percent, 99.9)
             message += self.tr("of_total", total=total_mib, percent=percent)
 
         # 回到本行开头刷新进度，避免每个数据块都打印一行。

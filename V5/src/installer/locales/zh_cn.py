@@ -102,6 +102,7 @@ TEXT = {
     "patch": "无法替换 {path}。",
     "archive": "无法提取 TensorRT 的 wheel 或 DLL。",
     "download_failed": "下载 TensorRT 压缩包失败。",
+    "download_incomplete": "TensorRT 压缩包下载不完整，尚缺 {missing} 字节。",
     "deploy": "部署 TensorRT 运行库失败。",
     "builder": "TensorRT 版本或 Builder 检查失败。",
     "cleanup": "删除文件或卸载失败。",
