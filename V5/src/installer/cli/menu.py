@@ -217,11 +217,12 @@ class Console:
     @staticmethod
     def _print_options(text, options, default_option_index) -> None:
         for index, option in enumerate(options):
-            # 默认选项后面增加 marker 提示
+            # 默认标记只跟在选项标题行后；多行选项的详情不受影响。
             marker = green(text["default"]) if index == default_option_index else ""
+            first_line, newline, rest = option.partition("\n")
             # 打印的选项索引从 1 开始
             # 因为 0 是固定 exit
-            print(f"{index + 1}. {option}{marker}")
+            print(f"{index + 1}. {first_line}{marker}{newline}{rest}")
         print("0. " + text["exit"] + "\n")
 
     def ask_language(self) -> Language | None:
