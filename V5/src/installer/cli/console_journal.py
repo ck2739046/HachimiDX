@@ -5,6 +5,7 @@ import os
 import threading
 from pathlib import Path
 
+from ..locales import bilingual
 from .console_input import prepare_input
 
 _STD_OUTPUT_HANDLE = -11
@@ -69,23 +70,16 @@ class ConsoleJournal:
     def start(self) -> None:
         """接管控制台并开始跟屏；必须在任何输出之前调用。"""
         if not self._attach():
-            raise RuntimeError(
-                "只有真实控制台才能正确生成安装日志，"
-                "请不要重定向输出。\n"
-                "Only a real console can generate the installation log correctly, "
-                "please do not redirect output."
-            )
+            raise RuntimeError(bilingual("bootstrap.console.real_console_required"))
 
         # 跟随线程此刻还没创建，不存在并发，这里无需加锁
         info = self._screen_info()
         if info is None:
-            raise RuntimeError("无法读取控制台屏幕缓冲区，安装日志不可用。")
+            raise RuntimeError(bilingual("bootstrap.console.read_buffer_failed"))
         # 打开日志会清空上一次的内容。先确认当前窗口确实可读。
         self._read_row(info.dwCursorPosition.Y)
         if self._needs_growth(info) and not self._grow_buffer(info):
-            raise RuntimeError(
-                "无法扩大控制台屏幕缓冲区，安装日志会丢行；请把窗口放在前台并重新运行。"
-            )
+            raise RuntimeError(bilingual("bootstrap.console.resize_buffer_failed"))
         # 光标所在行就是本次安装的第一行输出；
         # 它上面的内容（用户敲的命令、上一个命令的输出）不属于本次安装
         self._next_row = info.dwCursorPosition.Y

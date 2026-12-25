@@ -1,5 +1,6 @@
 import sys
 
+from ..locales import bilingual
 from .color import yellow
 from .console_input import wait_for_key
 
@@ -10,7 +11,7 @@ def pause(*, colored: bool = False) -> None:
         return
 
     # 启动器和控制台初始化失败时，窗口可能尚未启用 ANSI。
-    prompt = "Press any key to continue / 请按任意键继续. . ."
+    prompt = bilingual("bootstrap.pause.press_any_key") + ". . ."
     if colored:
         prompt = yellow(prompt)
     print("\n" + prompt, flush=True)

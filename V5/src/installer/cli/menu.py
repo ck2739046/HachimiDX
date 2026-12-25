@@ -7,7 +7,7 @@ from shared.op_result import OpResult, format_op_result
 from shared.receipt import Language
 
 from ..backends.models import Choice, Report
-from ..locales import en_us, zh_cn
+from ..locales import bilingual, en_us, zh_cn
 from .backend_menu import select
 from .color import cyan, green, note_on_hint, red, yellow
 from .console_input import quick_edit
@@ -36,6 +36,8 @@ class Console:
         self._line_open = False
 
     def tr(self, key: str, **params) -> str:
+        if key.startswith("bootstrap."):
+            return bilingual(key).format(**params)
         if key not in self.text:
             print(yellow(f"[i18n] {key}"))
         fallback_template = en_us.TEXT.get(key, key)  # 默认英语
@@ -64,7 +66,8 @@ class Console:
         try:
             title = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
-            print(yellow(f"Warning / 警告 — {path} — {exc!r}"))
+            warning = bilingual("bootstrap.banner.read_failed")
+            print(yellow(f"{warning} — {path} — {exc!r}"))
             print("HachimiDX")
         else:
             print(cyan(title.rstrip("\r\n")))
@@ -183,9 +186,9 @@ class Console:
         return self._ask(
             option_count=2,
             default_option_index=0,
-            input_instruction=f"{en['menu.choice.default_hint']} / {zh['menu.choice.default_hint']}",
-            input_prompt_msg=f"{en['menu.choice.input_prompt']} / {zh['menu.choice.input_prompt']}",
-            invalid_input_msg=f"{en['menu.choice.invalid_input']} / {zh['menu.choice.invalid_input']}",
+            input_instruction=bilingual("menu.choice.default_hint"),
+            input_prompt_msg=bilingual("menu.choice.input_prompt"),
+            invalid_input_msg=bilingual("menu.choice.invalid_input"),
             default_option_selected_msg=zh["menu.choice.default_selected"].format(
                 option=zh["menu.language.simplified_chinese"]
             ),

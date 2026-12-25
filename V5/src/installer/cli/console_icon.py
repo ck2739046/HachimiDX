@@ -39,7 +39,8 @@ def set_console_icon(path: Path) -> OpResult[None]:
     )
     if not icon:
         return err(
-            "Cannot load installer icon / 无法加载安装器图标",
+            "Cannot load installer icon",
+            code="bootstrap.icon.load_failed",
             error_raw=(path, ctypes.WinError(ctypes.get_last_error())),
         )
 
@@ -56,7 +57,8 @@ def set_console_icon(path: Path) -> OpResult[None]:
     )
     if not sent:
         return err(
-            "Cannot set installer icon / 无法设置安装器图标",
+            "Cannot set installer icon",
+            code="bootstrap.icon.set_failed",
             error_raw=(path, ctypes.WinError(ctypes.get_last_error())),
         )
     return ok()

@@ -13,6 +13,7 @@ from .cli.color import cyan, red
 from .cli.console_icon import set_console_icon
 from .cli.menu import Console
 from .cli.pause import pause
+from .locales import bilingual
 from .workflow import run
 
 # 主程序已启动，install.bat 将此返回码转为成功。
@@ -38,7 +39,7 @@ def main(args: list[str]) -> int:
     """批处理传入日志路径和可选操作 install / reinstall。"""
 
     if not args:
-        print("Missing log path / 缺少日志路径")
+        print(bilingual("bootstrap.log.missing_path"))
         pause()
         return 1
     log = Path(args[0])
@@ -53,7 +54,8 @@ def main(args: list[str]) -> int:
         journal = console_journal.ConsoleJournal(log)
         journal.start()
     except (ImportError, OSError, RuntimeError) as exc:
-        print(f"Cannot start console log / 无法启动控制台日志 — {log} — {exc}")
+        message = bilingual("bootstrap.log.start_failed")
+        print(f"{message} — {log} — {exc}")
         pause()
         return 1
 
@@ -108,7 +110,8 @@ def main(args: list[str]) -> int:
             journal.finish()
         except (OSError, ValueError) as exc:
             ui.separator()
-            print(red("Log error / 日志错误") + f" — {log} — {exc!r}")
+            message = bilingual("bootstrap.log.finish_failed")
+            print(red(message) + f" — {log} — {exc!r}")
             status = 1
             should_pause = True
 

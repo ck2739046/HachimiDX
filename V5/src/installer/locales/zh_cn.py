@@ -1,4 +1,17 @@
 TEXT = {
+    # 启动和退出时可能尚未选定语言，控制台同时显示中英文
+    "bootstrap.launcher.open_window_failed": "无法打开安装器窗口",
+    "bootstrap.launcher.interrupt_hint": "请在安装器窗口按 Ctrl+C。",
+    "bootstrap.log.missing_path": "缺少日志路径",
+    "bootstrap.log.start_failed": "无法启动控制台日志",
+    "bootstrap.log.finish_failed": "日志错误",
+    "bootstrap.console.real_console_required": "只有真实控制台才能正确生成安装日志，请不要重定向输出。",
+    "bootstrap.console.read_buffer_failed": "无法读取控制台屏幕缓冲区，安装日志不可用。",
+    "bootstrap.console.resize_buffer_failed": "无法扩大控制台屏幕缓冲区，安装日志会丢行。请把窗口放在前台并重新运行。",
+    "bootstrap.icon.load_failed": "无法加载安装器图标",
+    "bootstrap.icon.set_failed": "无法设置安装器图标",
+    "bootstrap.banner.read_failed": "无法读取安装器横幅",
+    "bootstrap.pause.press_any_key": "请按任意键继续",
     # 语言选择和通用菜单
     "menu.language.title": "请选择语言",
     "menu.language.simplified_chinese": "简体中文",

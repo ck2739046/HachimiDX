@@ -9,6 +9,7 @@ from shared.op_result import err, format_op_result
 
 from .cli.color import yellow
 from .cli.pause import pause
+from .locales import bilingual
 
 
 def main(args: list[str]) -> int:
@@ -23,10 +24,11 @@ def main(args: list[str]) -> int:
         )
     except OSError as exc:
         failure = err(
-            "Cannot open installer window / 无法打开安装器窗口",
+            "Cannot open installer window",
+            code="bootstrap.launcher.open_window_failed",
             error_raw=(cmd, exc),
         )
-        message = format_op_result(failure)
+        message = format_op_result(failure, tr=bilingual)
         if executable.name.lower() == "pythonw.exe":
             ctypes.windll.user32.MessageBoxW(None, message, "HachimiDX Installer", 0x10)
         else:
@@ -39,7 +41,7 @@ def main(args: list[str]) -> int:
             return child.wait()
         except KeyboardInterrupt:
             # 原窗口的 Ctrl+C 不会传到安装窗口，仍需等待它结束。
-            print("Use Ctrl+C in the installer window. / 请在安装器窗口按 Ctrl+C。")
+            print(bilingual("bootstrap.launcher.interrupt_hint"))
 
 
 if __name__ == "__main__":

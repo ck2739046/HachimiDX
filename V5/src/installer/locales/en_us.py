@@ -1,4 +1,17 @@
 TEXT = {
+    # 启动和退出时可能尚未选定语言，控制台同时显示中英文
+    "bootstrap.launcher.open_window_failed": "Cannot open installer window",
+    "bootstrap.launcher.interrupt_hint": "Use Ctrl+C in the installer window.",
+    "bootstrap.log.missing_path": "Missing log path",
+    "bootstrap.log.start_failed": "Cannot start console log",
+    "bootstrap.log.finish_failed": "Log error",
+    "bootstrap.console.real_console_required": "Only a real console can generate the installation log correctly, please do not redirect output.",
+    "bootstrap.console.read_buffer_failed": "Cannot read the console screen buffer. Logging is unavailable.",
+    "bootstrap.console.resize_buffer_failed": "Cannot enlarge the console screen buffer. Logging would lose lines. Bring the window to the foreground and try again.",
+    "bootstrap.icon.load_failed": "Cannot load installer icon",
+    "bootstrap.icon.set_failed": "Cannot set installer icon",
+    "bootstrap.banner.read_failed": "Cannot read installer banner",
+    "bootstrap.pause.press_any_key": "Press any key to continue",
     # 语言选择和通用菜单
     "menu.language.title": "Please select your language",
     "menu.language.simplified_chinese": "Simplified Chinese",
