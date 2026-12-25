@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -25,6 +25,18 @@ if TYPE_CHECKING:
 Mode = Literal["install_lite", "install_full", "reinstall_full"]
 
 
+def _check_required_files(paths: Iterable[Path]) -> OpResult[None]:
+    for path in paths:
+        if not path.is_file():
+            return err(
+                f"Missing file {path}",
+                code="shared.file.not_found",
+                path=path,
+                error_raw=path,
+            )
+    return ok()
+
+
 def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[None]:
     """在卸载或覆盖任何文件前，检查依赖组合、解释器和本地资源。"""
     is_lite = mode == "install_lite"
@@ -49,14 +61,9 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
         required_files.extend(dml.sources())
         required_files.extend(dml.sources(restore=True))
 
-    for path in required_files:
-        if not path.is_file():
-            return err(
-                f"Missing file {path}",
-                code="shared.file.not_found",
-                path=path,
-                error_raw=path,
-            )
+    files_result = _check_required_files(required_files)
+    if not files_result.is_ok:
+        return files_result
 
     for exe, minor in envs:
         result = runner.check_python(exe, minor)
@@ -217,6 +224,12 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
     enable_mirrors = ui.ask_enable_mirrors()
     if enable_mirrors is None:  # 用户选择了 exit
         return ok()
+
+    # 先确认所需解释器都存在，避免升级主环境后才发现推理环境缺失。
+    envs = environments(layout, lite=app_info.is_lite)
+    files_result = _check_required_files(exe for exe, _ in envs)
+    if not files_result.is_ok:
+        return files_result
 
     # 创建临时目录
     try:
