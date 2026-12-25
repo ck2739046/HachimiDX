@@ -1,4 +1,7 @@
+from shared.locales.en_us import TEXT as SHARED_TEXT
+
 TEXT = {
+    **SHARED_TEXT,
     # 启动和退出时可能尚未选定语言，控制台同时显示中英文
     "bootstrap.launcher.open_window_failed": "Cannot open installer window",
     "bootstrap.launcher.interrupt_hint": "Use Ctrl+C in the installer window.",
@@ -133,13 +136,4 @@ TEXT = {
     "menu.launch.confirm": "Launch HachimiDX now?",
     "app.launch.start": "Starting HachimiDX…",
     "app.launch.failed": "Cannot start {path}.",
-    # shared 提供消息码，由各程序分别翻译
-    "shared.version.read_or_validate_failed": "Cannot read or validate {path}.",
-    "shared.file.not_found": "Missing file {path}.",
-    "shared.encoder.no_available_encoder": "No working video encoder found.",
-    "shared.receipt.read_failed": "Cannot read installation receipt.",
-    "shared.receipt.invalid_format": "Malformed installation receipt.",
-    "shared.receipt.invalid_fields": "Invalid installation preferences.",
-    "shared.receipt.write_failed": "Cannot write {path}.",
-    "shared.receipt.draft_cleanup_failed": "Removal or cleanup failed.",
 }

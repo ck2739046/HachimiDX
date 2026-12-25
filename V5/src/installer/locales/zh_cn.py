@@ -1,4 +1,7 @@
+from shared.locales.zh_cn import TEXT as SHARED_TEXT
+
 TEXT = {
+    **SHARED_TEXT,
     # 启动和退出时可能尚未选定语言，控制台同时显示中英文
     "bootstrap.launcher.open_window_failed": "无法打开安装器窗口",
     "bootstrap.launcher.interrupt_hint": "请在安装器窗口按 Ctrl+C。",
@@ -133,13 +136,4 @@ TEXT = {
     "menu.launch.confirm": "是否立即启动 HachimiDX？",
     "app.launch.start": "正在启动 HachimiDX…",
     "app.launch.failed": "无法启动 {path}。",
-    # shared 提供消息码，由各程序分别翻译
-    "shared.version.read_or_validate_failed": "无法读取或校验版本文件 {path}。",
-    "shared.file.not_found": "缺少文件 {path}。",
-    "shared.encoder.no_available_encoder": "没有可用的编码器。",
-    "shared.receipt.read_failed": "无法读取安装信息。",
-    "shared.receipt.invalid_format": "安装信息格式损坏。",
-    "shared.receipt.invalid_fields": "安装信息的字段值无效。",
-    "shared.receipt.write_failed": "无法写入 {path}。",
-    "shared.receipt.draft_cleanup_failed": "删除文件或卸载失败。",
 }
