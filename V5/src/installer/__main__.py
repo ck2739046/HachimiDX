@@ -10,6 +10,7 @@ from shared.op_result import OpResult, err
 
 from .cli import console_journal
 from .cli.color import cyan, red
+from .cli.console_icon import set_console_icon
 from .cli.menu import Console
 from .cli.pause import pause
 from .workflow import run
@@ -58,6 +59,11 @@ def main(args: list[str]) -> int:
     try:
         # 打印启动时间戳
         print(datetime.now().strftime("%Y/%m/%d %H:%M:%S"))
+
+        if sys.stdout.isatty():
+            icon_result = set_console_icon(layout.main_icon)
+            if not icon_result.is_ok:
+                ui.diagnostic(icon_result)
 
         # 进入安装流程
         requested_action = args[1] if len(args) > 1 else None

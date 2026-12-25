@@ -26,6 +26,10 @@ class Layout:
         return self.root / "src/assets"
 
     @property
+    def main_icon(self) -> Path:
+        return self.assets / "icons/main.ico"
+
+    @property
     def version(self) -> Path:
         return self.root / "src/version.json"
 
