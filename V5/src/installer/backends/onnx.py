@@ -24,9 +24,12 @@ def cuda(gpu: GPU, minimum: tuple[int, int] = (5, 0)) -> Candidate:
         return Candidate(gpu.name, build=None, reason=reason, gpu=gpu)
 
     if gpu.sm is None:
-        return reject("unknown_specs")
+        return reject("backend.requirement.missing_gpu_specs")
     if gpu.sm < minimum:
-        return reject("low_sm", minimum=version_text(minimum))
+        return reject(
+            "backend.requirement.compute_capability_too_low",
+            minimum=version_text(minimum),
+        )
 
     # 先按计算能力选定唯一的构建。驱动过旧时提示升级，不能退回低档构建。
     if gpu.sm >= (7, 5):
@@ -37,10 +40,10 @@ def cuda(gpu: GPU, minimum: tuple[int, int] = (5, 0)) -> Candidate:
         minimum_driver = (520, 6)
 
     if gpu.driver is None:
-        return reject("unknown_specs")
+        return reject("backend.requirement.missing_gpu_specs")
     if gpu.driver < minimum_driver:
         required_version = version_text(minimum_driver, driver=True)
-        return reject("low_driver", minimum=required_version)
+        return reject("backend.requirement.driver_too_old", minimum=required_version)
 
     return Candidate(gpu.name, build=build, gpu=gpu)
 
@@ -48,5 +51,9 @@ def cuda(gpu: GPU, minimum: tuple[int, int] = (5, 0)) -> Candidate:
 def directml(device: Device) -> Candidate:
     # DirectML 依赖 D3D12，安装时不需要 CUDA 版 Torch。
     if not device.supported:
-        return Candidate(device.name, build=None, reason=Issue("low_d3d"))
+        return Candidate(
+            device.name,
+            build=None,
+            reason=Issue("backend.requirement.d3d12_feature_level_too_low"),
+        )
     return Candidate(device.name, build=Build.CPU)

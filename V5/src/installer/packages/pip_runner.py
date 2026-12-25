@@ -99,17 +99,25 @@ class Runner:
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return err(
-                "Python query failed", code="query", path=exe, error_raw=(cmd, exc)
+                "Python query failed",
+                code="python.environment.query_failed",
+                path=exe,
+                error_raw=(cmd, exc),
             )
         if proc.returncode != 0:
-            return err("Python query failed", code="query", path=exe, error_raw=proc)
+            return err(
+                "Python query failed",
+                code="python.environment.query_failed",
+                path=exe,
+                error_raw=proc,
+            )
 
         try:
             data = json.loads(proc.stdout)
         except ValueError as exc:
             return err(
                 "Invalid Python output",
-                code="query",
+                code="python.environment.query_failed",
                 path=exe,
                 error_raw=(proc, exc),
             )
@@ -123,7 +131,7 @@ class Runner:
         if result.value != [3, minor]:
             return err(
                 "Unexpected Python version",
-                code="python_version",
+                code="python.environment.version_mismatch",
                 path=exe,
                 version=f"3.{minor}",
                 error_raw=result.value,
@@ -133,14 +141,14 @@ class Runner:
     def _forward_pip_stderr(self, read_fd: int) -> None:
         with os.fdopen(read_fd, encoding="utf-8", errors="replace") as stream:
             for line in stream:
-                self.notify("pip_stderr", line=line)
+                self.notify("event.pip.stderr", line=line)
 
     def run_pip(
-        self, exe: Path, *args: str, failure_code: str = "install_failed"
+        self, exe: Path, *args: str, failure_code: str = "pip.install.failed"
     ) -> OpResult[None]:
         cmd = [str(exe), "-m", "pip", *args]
         display_command = subprocess.list2cmdline(cmd)
-        self.notify("command", cmd=display_command)
+        self.notify("pip.command.display", cmd=display_command)
         try:
             # stdout 直连控制台，保留 pip 的实时进度。单独转发 stderr，
             # 让 CLI 在错误前分段，Ctrl+C 时也要读完 pip 最后的取消提示。
@@ -158,7 +166,10 @@ class Runner:
                 reader.result()
         except OSError as exc:
             return err(
-                "Cannot run pip", code="pip_failed", path=exe, error_raw=(cmd, exc)
+                "Cannot run pip",
+                code="pip.command.execution_failed",
+                path=exe,
+                error_raw=(cmd, exc),
             )
         if proc.returncode != 0:
             # 失败是否会中止安装由调用方决定。进程未启动时没有返回码。
@@ -178,14 +189,14 @@ class Runner:
 
         if upgrade:
             flags = ("--upgrade",)
-            failure_code = "upgrade_failed"
-            success_code = "upgrade_success"
-            retry_code = "upgrade_retry"
+            failure_code = "pip.upgrade.failed"
+            success_code = "pip.upgrade.success"
+            retry_code = "pip.upgrade.retry_mirror"
         else:
             flags = ()
-            failure_code = "install_failed"
+            failure_code = "pip.install.failed"
             success_code = step.success_code
-            retry_code = "retry"
+            retry_code = "pip.install.retry_mirror"
 
         sources = PYPI_MIRRORS
 
@@ -231,7 +242,9 @@ class Runner:
     def uninstall(
         self, exe: Path, packages: Iterable[str], *, conflicts: bool = False
     ) -> OpResult[None]:
-        failure_code = "conflict_uninstall_failed" if conflicts else "uninstall_failed"
+        failure_code = (
+            "pip.conflicts.uninstall_failed" if conflicts else "pip.uninstall.failed"
+        )
         return self.run_pip(
             exe,
             "uninstall",
@@ -252,7 +265,7 @@ class Runner:
         ):
             return err(
                 "Invalid package metadata",
-                code="metadata",
+                code="pip.metadata.invalid_package_list",
                 error_raw=installed_pkg_list,
             )
         # 转为 set，方便后续做集合运算
@@ -301,9 +314,9 @@ class Runner:
         if remaining:
             return err(
                 "Packages remain after uninstall",
-                code="conflicts",
+                code="pip.conflicts.packages_remaining",
                 error_raw=remaining,
             )
-        self.notify("conflicts_cleared")
+        self.notify("pip.conflicts.cleanup_success")
 
         return ok()

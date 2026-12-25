@@ -21,13 +21,15 @@ LAUNCHED = 273
 
 def launch(layout: Layout, ui: Console) -> bool:
     exe = layout.root / "HachimiDX.exe"
-    ui.notify("launching")
+    ui.notify("app.launch.start")
     try:
         subprocess.Popen([str(exe)], cwd=layout.root)
     except OSError as exc:
         # 依赖已安装成功，启动失败只需提示用户。
-        failure = err("Launch failed", code="launch_failed", path=exe, error_raw=exc)
-        ui.notify("launch_failed", failure=failure)
+        failure = err(
+            "Launch failed", code="app.launch.failed", path=exe, error_raw=exc
+        )
+        ui.notify("app.launch.failed", failure=failure)
         return False
     return True
 
@@ -72,7 +74,7 @@ def main(args: list[str]) -> int:
         # 处理安装结果
         if not result.is_ok:
             # 安装失败，打印日志路径和诊断信息
-            ui.notify("fatal", failure=result)
+            ui.notify("event.installer.fatal", failure=result)
             status = 1
         elif result.value is True:
             # 安装成功，启动 HachimiDX
@@ -88,12 +90,16 @@ def main(args: list[str]) -> int:
             should_pause = True
 
     except (KeyboardInterrupt, EOFError):
-        ui.notify("interrupted")
-        print(cyan(ui.tr("log", path=log)))
+        ui.notify("installer.workflow.interrupted")
+        print(cyan(ui.tr("installer.log.path", path=log)))
         status = 1
     except Exception as exc:  # noqa: BLE001 — 入口统一记录意外异常和完整堆栈。
-        failure = err("Installer error", code="unexpected", error_raw=exc)
-        ui.notify("fatal", failure=failure, stack=traceback.format_exc())
+        failure = err(
+            "Installer error", code="installer.workflow.unexpected_error", error_raw=exc
+        )
+        ui.notify(
+            "event.installer.fatal", failure=failure, stack=traceback.format_exc()
+        )
         status = 1
 
     finally:

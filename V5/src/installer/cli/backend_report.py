@@ -22,7 +22,7 @@ def gb(mib: int) -> Decimal:
 
 def details(ui, card: Candidate) -> str:
     if card.gpu is None:
-        return card.name or ui.tr("cpu_unknown")
+        return card.name or ui.tr("backend.report.unknown_cpu")
 
     gpu = card.gpu
     memory = "N/A"
@@ -30,7 +30,7 @@ def details(ui, card: Candidate) -> str:
         memory = f"{gb(gpu.vram_mib)} GB"
 
     return ui.tr(
-        "details",
+        "backend.report.gpu_details",
         name=card.name,
         memory=memory,
         sm=version_text(gpu.sm),
@@ -58,7 +58,7 @@ def render(ui, report: Report) -> None:
         ui.diagnostic(report.failure, prefix="    ")
         return
     if not report.devices:
-        print("    " + ui.tr("empty"))
+        print("    " + ui.tr("backend.report.no_gpu_detected"))
         return
 
     for card in report.devices:
@@ -69,11 +69,11 @@ def render(ui, report: Report) -> None:
 
         # 显存不足时同时显示原始 MiB 与换算值，保留判定结果里的原始参数。
         params = dict(card.reason.params)
-        if card.reason.code == "low_memory":
+        if card.reason.code == "backend.requirement.insufficient_vram":
             params["actual"] = gb(params["mib"])
             params["minimum"] = gb(params["minimum_mib"])
         cause = ui.tr(card.reason.code, **params)
         # 驱动提示已包含原因和升级建议，是完整的句子。
-        if card.reason.code != "low_driver":
-            cause = ui.tr("reason", reason=cause)
+        if card.reason.code != "backend.requirement.driver_too_old":
+            cause = ui.tr("backend.report.reason", reason=cause)
         print(yellow("      " + cause))

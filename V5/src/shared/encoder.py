@@ -10,7 +10,10 @@ def detect_encoder(ffmpeg: Path, sample: Path) -> OpResult[Encoder]:
     for path in (ffmpeg, sample):
         if not path.is_file():
             return err(
-                f"Missing file {path}", code="missing", path=path, error_raw=path
+                f"Missing file {path}",
+                code="shared.file.not_found",
+                path=path,
+                error_raw=path,
             )
 
     # 每个编码器都可能单独失败。全部失败时再把每次尝试的原因交给调用方。
@@ -48,4 +51,8 @@ def detect_encoder(ffmpeg: Path, sample: Path) -> OpResult[Encoder]:
             return ok(encoder)
         failures.append((cmd, result.returncode, result.stderr))
 
-    return err("No working encoder found", code="encoder_failed", error_raw=failures)
+    return err(
+        "No working encoder found",
+        code="shared.encoder.no_available_encoder",
+        error_raw=failures,
+    )

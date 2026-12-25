@@ -7,23 +7,19 @@ from ..pip_runner import Runner
 from .archive import ARCHIVE, VERSION
 
 
-def remove_tree(path: Path) -> OpResult[None]:
+def remove_tree(path: Path, *, failure_code: str) -> OpResult[None]:
     # 目录原本不存在时可以继续。实际删除时的权限或占用错误必须保留。
     try:
         path.lstat()
     except FileNotFoundError:
         return ok()
     except OSError as exc:
-        return err(
-            "Cannot access runtime directory", code="cleanup", error_raw=(path, exc)
-        )
+        return err("Cannot access directory", code=failure_code, error_raw=(path, exc))
     try:
         shutil.rmtree(path)
         return ok()
     except OSError as exc:
-        return err(
-            "Cannot delete runtime directory", code="cleanup", error_raw=(path, exc)
-        )
+        return err("Cannot delete directory", code=failure_code, error_raw=(path, exc))
 
 
 def _runtime_root(runner: Runner) -> Path:
@@ -31,13 +27,19 @@ def _runtime_root(runner: Runner) -> Path:
 
 
 def remove(runner: Runner) -> OpResult[None]:
-    return remove_tree(_runtime_root(runner))
+    return remove_tree(
+        _runtime_root(runner), failure_code="legacy_trt.runtime.remove_failed"
+    )
 
 
 def deploy(runner: Runner, stage: Path) -> OpResult[None]:
     remove_result = remove(runner)
     if not remove_result.is_ok:
-        return err("Cannot deploy TensorRT", code="deploy", inner=remove_result)
+        return err(
+            "Cannot deploy TensorRT",
+            code="legacy_trt.runtime.deploy_failed",
+            inner=remove_result,
+        )
 
     # DLL 就位后再写 current.txt。sitecustomize.py 通过它找到对应版本的 lib。
     root = _runtime_root(runner)
@@ -49,7 +51,11 @@ def deploy(runner: Runner, stage: Path) -> OpResult[None]:
         marker.write_text(ARCHIVE, encoding="utf-8")
         return ok()
     except OSError as exc:
-        return err("Cannot deploy TensorRT", code="deploy", error_raw=(root, exc))
+        return err(
+            "Cannot deploy TensorRT",
+            code="legacy_trt.runtime.deploy_failed",
+            error_raw=(root, exc),
+        )
 
 
 def verify(runner: Runner) -> OpResult[None]:
@@ -71,7 +77,15 @@ print(json.dumps(builder is not None))
     # 只有子进程正常退出且输出 JSON true 才算成功。
     result = runner.query(runner.layout.inference_python_exe, script, timeout=90)
     if not result.is_ok:
-        return err("TensorRT Builder failed", code="builder", inner=result)
+        return err(
+            "TensorRT Builder failed",
+            code="legacy_trt.verify.builder_failed",
+            inner=result,
+        )
     if result.value is not True:
-        return err("TensorRT Builder failed", code="builder", error_raw=result.value)
+        return err(
+            "TensorRT Builder failed",
+            code="legacy_trt.verify.builder_failed",
+            error_raw=result.value,
+        )
     return ok()

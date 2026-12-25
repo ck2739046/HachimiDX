@@ -47,22 +47,31 @@ def native(layout: Layout, api: str) -> OpResult[list[Device]]:
             cmd, check=False, cwd=layout.root / "src", capture_output=True, timeout=12
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return err("Device probe failed", code="probe_failed", api=api, error_raw=exc)
+        return err(
+            "Device probe failed", code="backend.probe.failed", api=api, error_raw=exc
+        )
 
     # 退出码异常时保留完整进程结果，包括原始输出和错误信息。
     if proc.returncode != 0:
-        return err("Device probe failed", code="probe_failed", api=api, error_raw=proc)
+        return err(
+            "Device probe failed", code="backend.probe.failed", api=api, error_raw=proc
+        )
 
     try:
         rows = json.loads(proc.stdout)
     except (ValueError, RecursionError) as exc:
         return err(
-            "Invalid probe JSON", code="probe_failed", api=api, error_raw=(proc, exc)
+            "Invalid probe JSON",
+            code="backend.probe.failed",
+            api=api,
+            error_raw=(proc, exc),
         )
 
     devices = _parse_devices(rows)
     if devices is None:
-        return err("Device probe failed", code="probe_failed", api=api, error_raw=proc)
+        return err(
+            "Device probe failed", code="backend.probe.failed", api=api, error_raw=proc
+        )
     return ok(devices)
 
 

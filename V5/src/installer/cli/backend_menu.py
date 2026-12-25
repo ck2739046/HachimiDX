@@ -7,7 +7,7 @@ def select(ui, reports: list[Report]) -> Choice | None:
     """先选后端。同一后端有多组可用依赖时，再询问用户要安装哪一组。"""
     # 摘要包含不可用的后端，菜单只列可用项。CPU 保证至少有一项。
     ui.separator()
-    print(cyan(ui.tr("summary")))
+    print(cyan(ui.tr("backend.report.title")))
     available_reports = []
     for report in reports:
         print()
@@ -16,9 +16,9 @@ def select(ui, reports: list[Report]) -> Choice | None:
             available_reports.append(report)
 
     backend_names = [label(report.backend) for report in available_reports]
-    recommendation = ui.tr("recommend", backend=backend_names[0])
+    recommendation = ui.tr("menu.backend.recommendation", backend=backend_names[0])
     backend_index = ui.choose(
-        ui.tr("backend"), backend_names, note=green(recommendation)
+        ui.tr("menu.backend.title"), backend_names, note=green(recommendation)
     )
     if backend_index is None:
         return None
@@ -37,7 +37,7 @@ def select(ui, reports: list[Report]) -> Choice | None:
             lines.append("    " + details(ui, card))
         build_options.append("\n".join(lines))
 
-    build_index = ui.choose(ui.tr("build"), build_options)
+    build_index = ui.choose(ui.tr("menu.backend.choose_dependency_set"), build_options)
     if build_index is None:
         return None
     return Choice(selected_report.backend, builds[build_index])

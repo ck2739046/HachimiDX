@@ -14,12 +14,11 @@ from .console_input import quick_edit
 
 # 默认用青色。版本和命令用 str 保留原文，不加 ANSI 颜色。
 _MESSAGE_COLORS = {
-    "edition": str,
-    "command": str,
-    "conflicts_cleared": green,
-    "encoder": green,
-    "done": green,
-    "interrupted": yellow,
+    "installer.version.banner": str,
+    "pip.command.display": str,
+    "installer.encoder.recommended": green,
+    "installer.workflow.completed": green,
+    "installer.workflow.interrupted": yellow,
 }
 
 
@@ -71,35 +70,34 @@ class Console:
             print(cyan(title.rstrip("\r\n")))
 
     def diagnostic(self, failure: OpResult, prefix: str = "") -> None:
-        # 旧版错误展示逻辑的注释，现已改为整段黄色输出。
-        # 用具体原因作标题，避免在“依赖安装失败”前重复显示“安装失败”。
-        # 包装层的调用位置和原始信息也要保留在跟屏日志中。
-        # 创建进程或检查解释器失败时没有 pip 返回码，直接保留原始诊断。
-        # 本次失败已并入警告，只省略重复的标题。
         diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
         print(yellow(diagnostic))
 
     def _print_progress(self, completed_bytes: int, total_bytes: int) -> None:
         # 服务端没有返回文件大小时，total_bytes 为 0，只显示已下载量。
         completed_mib = completed_bytes / 1024 / 1024
-        message = self.tr("downloaded", size=completed_mib)
+        message = self.tr("legacy_trt.download.downloaded_size", size=completed_mib)
         if total_bytes > 0:
             total_mib = total_bytes / 1024 / 1024
             percent = completed_bytes * 100 / total_bytes
             if completed_bytes < total_bytes:
                 percent = min(percent, 99.9)
-            message += self.tr("of_total", total=total_mib, percent=percent)
+            message += self.tr(
+                "legacy_trt.download.total_and_percent",
+                total=total_mib,
+                percent=percent,
+            )
 
         # 回到本行开头刷新进度，避免每个数据块都打印一行。
         print("\r" + message, end="", flush=True)
         self._line_open = True
 
     def notify(self, code: str, *, failure: OpResult | None = None, **params) -> None:
-        if code == "progress":
+        if code == "event.legacy_trt.download_progress":
             self._print_progress(params["completed"], params["total"])
             return
 
-        if code == "pip_stderr":
+        if code == "event.pip.stderr":
             line = params["line"]
             if line.startswith("ERROR:"):
                 # pip 仍在运行，最终结果可能是换源重试或非致命警告。
@@ -114,26 +112,31 @@ class Console:
         self.separator()
         if failure is None:
             color = (
-                green if code.endswith("_success") else _MESSAGE_COLORS.get(code, cyan)
+                green
+                if code.endswith((".success", "_success"))
+                else _MESSAGE_COLORS.get(code, cyan)
             )
             message = self.tr(code, **params)
             print(color(message))
-            if code == "command":
+            if code == "pip.command.display":
                 # 后面由 pip 直接输出，提前分段。
                 self.separator()
             return
 
-        if code not in ("fatal", "cpu_unknown", "launch_failed"):
+        # 诊断已包含本次失败的译文时，不再重复打印标题。
+        if code != "event.installer.fatal" and not any(
+            issue.code == code for issue in failure.issues
+        ):
             print(yellow(self.tr(code, **params)))
         self.diagnostic(failure)
         if "stack" in params:
             print(params["stack"], end="")
 
         # 换源时下一个命令紧随其后，日志路径只在最终结果处显示。
-        if code not in ("retry", "upgrade_retry"):
-            log_message = self.tr("log", path=self.log)
+        if code not in ("pip.install.retry_mirror", "pip.upgrade.retry_mirror"):
+            log_message = self.tr("installer.log.path", path=self.log)
             print(cyan(log_message))
-        if code == "fatal":
+        if code == "event.installer.fatal":
             self.separator()
 
     def choose(self, title, options, default_option_index=0, note="") -> int | None:
@@ -154,10 +157,12 @@ class Console:
         return self._ask(
             option_count=len(options),
             default_option_index=default_option_index,
-            input_instruction=self.tr("hint"),
-            input_prompt_msg=self.tr("prompt"),
-            invalid_input_msg=self.tr("invalid"),
-            default_option_selected_msg=self.tr("selected", option=default_option_name),
+            input_instruction=self.tr("menu.choice.default_hint"),
+            input_prompt_msg=self.tr("menu.choice.input_prompt"),
+            invalid_input_msg=self.tr("menu.choice.invalid_input"),
+            default_option_selected_msg=self.tr(
+                "menu.choice.default_selected", option=default_option_name
+            ),
         )
 
     def choose_language(self) -> int | None:
@@ -165,16 +170,25 @@ class Console:
         en, zh = en_us.TEXT, zh_cn.TEXT
         self.separator()
         for text in (en, zh):
-            print(text["language"])
-            self._print_options(text, [text["zh"], text["en"]], default_option_index=0)
+            print(text["menu.language.title"])
+            self._print_options(
+                text,
+                [
+                    text["menu.language.simplified_chinese"],
+                    text["menu.language.english"],
+                ],
+                default_option_index=0,
+            )
 
         return self._ask(
             option_count=2,
             default_option_index=0,
-            input_instruction=f"{en['hint']} / {zh['hint']}",
-            input_prompt_msg=f"{en['prompt']} / {zh['prompt']}",
-            invalid_input_msg=f"{en['invalid']} / {zh['invalid']}",
-            default_option_selected_msg=zh["selected"].format(option=zh["zh"]),
+            input_instruction=f"{en['menu.choice.default_hint']} / {zh['menu.choice.default_hint']}",
+            input_prompt_msg=f"{en['menu.choice.input_prompt']} / {zh['menu.choice.input_prompt']}",
+            invalid_input_msg=f"{en['menu.choice.invalid_input']} / {zh['menu.choice.invalid_input']}",
+            default_option_selected_msg=zh["menu.choice.default_selected"].format(
+                option=zh["menu.language.simplified_chinese"]
+            ),
         )
 
     @staticmethod
@@ -223,12 +237,16 @@ class Console:
     def _print_options(text, options, default_option_index) -> None:
         for index, option in enumerate(options):
             # 默认标记只跟在选项标题行后；多行选项的详情不受影响。
-            marker = green(text["default"]) if index == default_option_index else ""
+            marker = (
+                green(text["menu.choice.default_marker"])
+                if index == default_option_index
+                else ""
+            )
             first_line, newline, rest = option.partition("\n")
             # 打印的选项索引从 1 开始
             # 因为 0 是固定 exit
             print(f"{index + 1}. {first_line}{marker}{newline}{rest}")
-        print("0. " + text["exit"] + "\n")
+        print("0. " + text["menu.choice.exit"] + "\n")
 
     def ask_language(self) -> Language | None:
         answer = self.choose_language()
@@ -238,18 +256,22 @@ class Console:
         return (Language.ZH, Language.EN)[answer]
 
     def _yes_no(self, title: str, default: int = 0) -> bool | None:
-        options = [self.tr("yes"), self.tr("no")]
+        options = [self.tr("menu.choice.yes"), self.tr("menu.choice.no")]
         answer = self.choose(title, options, default)
         if answer is None:  # 用户选择了 exit
             return None
         return answer == 0  # 0 = yes, 1 = no
 
     def ask_enable_mirrors(self) -> bool | None:
-        return self._yes_no(self.tr("pypi_mirrors"))
+        return self._yes_no(self.tr("menu.mirrors.enable_pypi_mirrors"))
 
     def ask_action(self) -> Literal["install", "reinstall"] | None:
         answer = self.choose(
-            self.tr("action"), [self.tr("install"), self.tr("reinstall")]
+            self.tr("menu.action.title"),
+            [
+                self.tr("menu.action.install_app"),
+                self.tr("menu.action.reinstall_backend"),
+            ],
         )
         if answer is None:  # 用户选择了 exit
             return None
@@ -257,8 +279,8 @@ class Console:
 
     def ask_confirm(self) -> bool | None:
         # 重装会卸载旧后端，直接按回车默认取消。
-        warning = yellow(self.tr("reinstall_warning"))
-        question = self.tr("confirm")
+        warning = yellow(self.tr("menu.reinstall.remove_existing_warning"))
+        question = self.tr("menu.reinstall.confirm")
         return self._yes_no(f"{warning}\n{question}", default=1)
 
     def ask_backend(self, reports: list[Report]) -> Choice | None:
@@ -266,4 +288,4 @@ class Console:
 
     def ask_open_app(self) -> bool:
         # 安装已经完成，选 0 和选“否”都表示不启动主程序。
-        return bool(self._yes_no(self.tr("launch")))
+        return bool(self._yes_no(self.tr("menu.launch.confirm")))

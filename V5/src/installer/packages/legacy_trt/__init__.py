@@ -14,18 +14,20 @@ def _cleanup_failed_install(
 ) -> None:
     """只清理本次已开始部署的组件，清理失败另行报告，保留安装失败的原始原因。"""
     if wheel_started or runtime_started:
-        runner.notify("cleaning")
+        runner.notify("legacy_trt.cleanup.start")
     if runtime_started:
         remove_result = runtime.remove(runner)
         if not remove_result.is_ok:
-            runner.notify("runtime_cleanup_warning", failure=remove_result)
+            runner.notify("legacy_trt.cleanup.runtime_warning", failure=remove_result)
 
     if wheel_started:
         uninstall_result = runner.uninstall(
             runner.layout.inference_python_exe, ("tensorrt",)
         )
         if not uninstall_result.is_ok:
-            runner.notify("uninstall_warning", failure=uninstall_result)
+            runner.notify(
+                "legacy_trt.cleanup.wheel_uninstall_warning", failure=uninstall_result
+            )
 
 
 def install(runner: Runner) -> OpResult[None]:
@@ -35,7 +37,7 @@ def install(runner: Runner) -> OpResult[None]:
     except OSError as exc:
         return err(
             "Cannot prepare TensorRT directory",
-            code="temp",
+            code="legacy_trt.install.create_temp_directory_failed",
             path=exc.filename or runner.layout.temp,
             error_raw=exc,
         )
@@ -51,7 +53,7 @@ def install(runner: Runner) -> OpResult[None]:
         if not download_result.is_ok:
             return download_result
 
-        runner.notify("extracting")
+        runner.notify("legacy_trt.archive.extract_start")
         extract_result = extract(archive_path)
         if not extract_result.is_ok:
             return extract_result
@@ -65,25 +67,25 @@ def install(runner: Runner) -> OpResult[None]:
             str(wheel_path),
             "--no-deps",
             "--force-reinstall",
-            failure_code="trt_wheel_failed",
+            failure_code="legacy_trt.wheel.install_failed",
         )
         if not pip_result.is_ok:
             return pip_result
 
-        runner.notify("trt_wheel_success")
-        runner.notify("deploying")
+        runner.notify("packages.tensorrt.install_success")
+        runner.notify("legacy_trt.runtime.deploy_start")
         runtime_started = True
         deploy_result = runtime.deploy(runner, staged_runtime)
         if not deploy_result.is_ok:
             return deploy_result
 
         # 正常启动解释器并成功创建 Builder，才算部署完成。
-        runner.notify("verifying")
+        runner.notify("legacy_trt.verify.start")
         verify_result = runtime.verify(runner)
         if not verify_result.is_ok:
             return verify_result
         install_complete = True
-        runner.notify("trt_success")
+        runner.notify("legacy_trt.install.success")
         return ok()
     finally:
         try:
@@ -95,6 +97,10 @@ def install(runner: Runner) -> OpResult[None]:
                 )
         finally:
             # 即使清理已装组件时再次发生异常，也要尝试删除下载目录。
-            cleanup_result = runtime.remove_tree(temp_dir)
+            cleanup_result = runtime.remove_tree(
+                temp_dir, failure_code="legacy_trt.cleanup.temp_directory_failed"
+            )
             if not cleanup_result.is_ok:
-                runner.notify("temp_cleanup_warning", failure=cleanup_result)
+                runner.notify(
+                    "legacy_trt.cleanup.temp_directory_warning", failure=cleanup_result
+                )

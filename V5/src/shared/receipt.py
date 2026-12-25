@@ -65,7 +65,7 @@ def _validate(data: dict) -> OpResult[InstallReceipt]:
         ):
             return err(
                 "Expected a timestamp with time zone",
-                code="receipt_invalid",
+                code="shared.receipt.invalid_fields",
                 error_raw=created_at,
             )
 
@@ -84,7 +84,9 @@ def _validate(data: dict) -> OpResult[InstallReceipt]:
         return ok(receipt)
     except (ValueError, TypeError) as exc:
         return err(
-            "Invalid installation receipt", code="receipt_invalid", error_raw=exc
+            "Invalid installation receipt",
+            code="shared.receipt.invalid_fields",
+            error_raw=exc,
         )
 
 
@@ -98,14 +100,20 @@ def read_receipt(path: Path) -> OpResult[InstallReceipt | None]:
         return ok()
     except OSError as exc:
         return err(
-            "Cannot read installation receipt", code="receipt_read", error_raw=exc
+            "Cannot read installation receipt",
+            code="shared.receipt.read_failed",
+            error_raw=exc,
         )
     except ValueError as exc:
-        return err("Malformed receipt JSON", code="receipt_corrupt", error_raw=exc)
+        return err(
+            "Malformed receipt JSON",
+            code="shared.receipt.invalid_format",
+            error_raw=exc,
+        )
     if not isinstance(data, dict):
         return err(
             "Expected a receipt object",
-            code="receipt_corrupt",
+            code="shared.receipt.invalid_format",
             error_raw=type(data).__name__,
         )
     return _validate(data)
@@ -137,7 +145,10 @@ def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
         return ok()
     except OSError as exc:
         failure = err(
-            f"Cannot write {path}", code="receipt_write", path=path, error_raw=exc
+            f"Cannot write {path}",
+            code="shared.receipt.write_failed",
+            path=path,
+            error_raw=exc,
         )
         # 写入失败时只清理本次草稿，保留上次成功安装的记录。
         if draft is not None:
@@ -146,7 +157,7 @@ def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
             except OSError as cleanup:
                 return err(
                     "Could not remove draft",
-                    code="cleanup",
+                    code="shared.receipt.draft_cleanup_failed",
                     error_raw=cleanup,
                     inner=failure,
                 )

@@ -57,12 +57,12 @@ class Install:
     packages: tuple[str, ...]
     source: Literal["pypi", "nvidia"] | Build = "pypi"
     conflicts: tuple[str, ...] = ()
-    success_code: str = "install_success"
+    success_code: str = "pip.install.success"
 
 
 def main_packages(is_lite: bool) -> Install:
     packages = MAIN if is_lite else (*MAIN, OPENCV)
-    return Install(packages, success_code="main_success")
+    return Install(packages, success_code="packages.main.install_success")
 
 
 def inference_packages(choice: Choice) -> tuple[Install, ...]:
@@ -71,19 +71,19 @@ def inference_packages(choice: Choice) -> tuple[Install, ...]:
         torch_version, torchvision_version = "2.3.1", "0.18.1"
         image_packages = ("numpy==1.26.4", "opencv-python==4.11.0.86")
         runtime = "onnxruntime-gpu==1.18.1"
-        runtime_success = "ort_gpu_success"
+        runtime_success = "packages.onnxruntime.gpu_install_success"
     else:
         torch_version, torchvision_version = "2.11.0", "0.26.0"
         image_packages = ("numpy==2.4.6", OPENCV)
         if build == Build.CU130:
             runtime = "onnxruntime-gpu==1.32.0"
-            runtime_success = "ort_gpu_success"
+            runtime_success = "packages.onnxruntime.gpu_install_success"
         elif choice.backend == Backend.DML:
             runtime = "onnxruntime-directml==1.24.4"
-            runtime_success = "ort_dml_success"
+            runtime_success = "packages.onnxruntime.directml_install_success"
         else:
             runtime = "onnxruntime==1.20.1"
-            runtime_success = "ort_cpu_success"
+            runtime_success = "packages.onnxruntime.cpu_install_success"
 
     # 例如目标是 onnxruntime-gpu==1.32.0，冲突清单中只放 CPU 和 DirectML 包。
     runtime_name = runtime.partition("==")[0]
@@ -94,8 +94,15 @@ def inference_packages(choice: Choice) -> tuple[Install, ...]:
         f"torchvision=={torchvision_version}+{build}",
     )
     steps = [
-        Install(torch_packages, source=build, success_code="torch_success"),
-        Install((*image_packages, *COMMON), success_code="common_success"),
+        Install(
+            torch_packages,
+            source=build,
+            success_code="packages.pytorch.install_success",
+        ),
+        Install(
+            (*image_packages, *COMMON),
+            success_code="packages.inference.common_install_success",
+        ),
         Install((runtime,), conflicts=conflicts, success_code=runtime_success),
     ]
 
@@ -103,16 +110,22 @@ def inference_packages(choice: Choice) -> tuple[Install, ...]:
     if choice.backend == Backend.NCNN:
         steps.append(
             Install(
-                ("ncnn==1.0.20261020", "pnnx==20260526"), success_code="ncnn_success"
+                ("ncnn==1.0.20261020", "pnnx==20260526"),
+                success_code="packages.ncnn.install_success",
             )
         )
     elif choice.backend == Backend.TRT and build == Build.CU130:
-        steps.append(Install(("wheel-stub==0.5.0",), success_code="stub_success"))
+        steps.append(
+            Install(
+                ("wheel-stub==0.5.0",),
+                success_code="packages.wheel_stub.install_success",
+            )
+        )
         steps.append(
             Install(
                 ("tensorrt==10.16.1.11",),
                 source="nvidia",
-                success_code="trt_wheel_success",
+                success_code="packages.tensorrt.install_success",
             )
         )
 

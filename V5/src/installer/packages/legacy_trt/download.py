@@ -12,7 +12,7 @@ _CHUNK_BYTES = 1024 * 1024
 
 def download(path: Path, notify: Callable) -> OpResult[None]:
     """分块写入临时 ZIP。进度统一以字节通知 CLI。"""
-    notify("download", url=URL)
+    notify("legacy_trt.download.start", url=URL)
     try:
         request = Request(URL, headers={"User-Agent": "HachimiDX-Installer/5"})
         with urlopen(request, timeout=60) as response, path.open("wb") as out:
@@ -23,12 +23,16 @@ def download(path: Path, notify: Callable) -> OpResult[None]:
             completed_bytes = 0
             while chunk := response.read(_CHUNK_BYTES):
                 completed_bytes += out.write(chunk)
-                notify("progress", completed=completed_bytes, total=total_bytes)
+                notify(
+                    "event.legacy_trt.download_progress",
+                    completed=completed_bytes,
+                    total=total_bytes,
+                )
         # 分块读取时，连接提前结束可能只返回空字节串，不会抛出异常。
         if completed_bytes < total_bytes:
             return err(
                 "Incomplete TensorRT download",
-                code="download_incomplete",
+                code="legacy_trt.download.incomplete",
                 missing=total_bytes - completed_bytes,
                 error_raw=(URL, path, completed_bytes, total_bytes),
             )
@@ -36,6 +40,6 @@ def download(path: Path, notify: Callable) -> OpResult[None]:
     except (OSError, HTTPException, ValueError) as exc:
         return err(
             "TensorRT download failed",
-            code="download_failed",
+            code="legacy_trt.download.failed",
             error_raw=(URL, path, exc),
         )

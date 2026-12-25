@@ -16,10 +16,11 @@ def tensorrt(gpu: GPU) -> Candidate:
 
     # TensorRT 额外要求显存达标。显存未知时 ONNX CUDA 仍有可能可用。
     if gpu.vram_mib is None:
-        reason = Issue("unknown_specs")
+        reason = Issue("backend.requirement.missing_gpu_specs")
     elif gpu.vram_mib < MIN_MIB:
         reason = Issue(
-            "low_memory", params={"mib": gpu.vram_mib, "minimum_mib": MIN_MIB}
+            "backend.requirement.insufficient_vram",
+            params={"mib": gpu.vram_mib, "minimum_mib": MIN_MIB},
         )
     else:
         return candidate

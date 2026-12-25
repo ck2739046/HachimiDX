@@ -39,7 +39,7 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
     if not valid:
         return err(
             "Invalid installation selection",
-            code="invalid_plan",
+            code="installer.preflight.invalid_backend_plan",
             error_raw=(mode, choice),
         )
 
@@ -52,7 +52,10 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
     for path in required_files:
         if not path.is_file():
             return err(
-                f"Missing file {path}", code="missing", path=path, error_raw=path
+                f"Missing file {path}",
+                code="shared.file.not_found",
+                path=path,
+                error_raw=path,
             )
 
     for exe, minor in envs:
@@ -64,26 +67,28 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
 
 def _restore_dml_originals(runner: Runner) -> None:
     # 尚未安装 Ultralytics 时也可能进入重装流程。恢复原件失败只警告。
-    runner.notify("restoring")
+    runner.notify("dml.restore.start")
     restore_result = dml.patch(runner, restore=True)
     if restore_result.is_ok:
-        runner.notify("restore_success")
+        runner.notify("dml.restore.success")
     else:
-        runner.notify("restore_warning", failure=restore_result)
+        runner.notify("dml.restore.continue_warning", failure=restore_result)
 
 
 def _remove_old_backend(runner: Runner) -> OpResult[None]:
     # 后续卸载 pip 包或删除旧 TensorRT 运行库任一步失败，都停止安装。
-    runner.notify("removing")
+    runner.notify("installer.dependencies.remove_old_backends")
     uninstall_result = runner.uninstall(runner.layout.inference_python_exe, REMOVE)
     if not uninstall_result.is_ok:
         return uninstall_result
-    runner.notify("uninstall_success")
+    runner.notify("pip.uninstall.success")
 
     remove_result = runtime.remove(runner)
     if not remove_result.is_ok:
         return err(
-            "Cannot remove TensorRT runtime", code="runtime_remove", inner=remove_result
+            "Cannot remove TensorRT runtime",
+            code="legacy_trt.runtime.remove_previous_failed",
+            inner=remove_result,
         )
     return ok()
 
@@ -101,7 +106,7 @@ def execute(
         if not cleanup_result.is_ok:
             return cleanup_result
 
-    runner.notify("installing")
+    runner.notify("installer.dependencies.install_start")
     if mode != "reinstall_full":
         step = main_packages(is_lite=mode == "install_lite")
         result = runner.install(runner.layout.main_python_exe, step, mirrors=mirrors)
@@ -122,11 +127,15 @@ def execute(
     if choice.is_legacy_trt:
         return legacy_trt.install(runner)
     if choice.backend == Backend.DML:
-        runner.notify("applying")
+        runner.notify("dml.patch.apply_start")
         patch_result = dml.patch(runner)
         if not patch_result.is_ok:
-            return err("DirectML patch failed", code="dml_failed", inner=patch_result)
-        runner.notify("dml_success")
+            return err(
+                "DirectML patch failed",
+                code="dml.patch.apply_failed",
+                inner=patch_result,
+            )
+        runner.notify("dml.patch.apply_success")
     return ok()
 
 
@@ -134,16 +143,18 @@ def handoff(runner: Runner, backend: Backend | None, language: Language | None) 
     """重装时不传语言，保留主程序原有的语言和编码器设置。"""
     encoder = None
     if language is not None:
-        runner.notify("encoding")
+        runner.notify("installer.encoder.detect_start")
         assets = runner.layout.assets
         ffmpeg = assets / "ffmpeg/bin/ffmpeg.exe"
         sample = assets / "test_h264.mp4"
         encoder_result = detect_encoder(ffmpeg, sample)
         if encoder_result.is_ok:
             encoder = encoder_result.value
-            runner.notify("encoder", encoder=encoder)
+            runner.notify("installer.encoder.recommended", encoder=encoder)
         else:
-            runner.notify("encoder_warning", failure=encoder_result)
+            runner.notify(
+                "installer.encoder.keep_settings_warning", failure=encoder_result
+            )
 
     receipt = InstallReceipt(
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -153,7 +164,7 @@ def handoff(runner: Runner, backend: Backend | None, language: Language | None) 
     )
     write_result = write_receipt(runner.layout.receipt, receipt)
     if not write_result.is_ok:
-        runner.notify("receipt_warning", failure=write_result)
+        runner.notify("installer.receipt.handoff_warning", failure=write_result)
 
 
 def environments(layout: Layout, lite: bool) -> Iterator[tuple[Path, int]]:
@@ -167,12 +178,12 @@ def _upgrade_tools(runner: Runner, *, is_lite: bool, mirrors: bool) -> None:
     """每个环境单独尝试升级。某个环境升级失败时仍继续后面的流程。"""
     tools = Install(packages=("pip", "wheel"))
     for exe, minor in environments(runner.layout, lite=is_lite):
-        runner.notify("upgrade", path=exe)
+        runner.notify("pip.upgrade.start", path=exe)
         result = runner.check_python(exe, minor)
         if result.is_ok:
             result = runner.install(exe, tools, mirrors=mirrors, upgrade=True)
         if not result.is_ok:
-            runner.notify("upgrade_warning", failure=result)
+            runner.notify("pip.upgrade.skip_warning", failure=result)
 
 
 def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | None]:
@@ -198,7 +209,9 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
     if not version_result.is_ok:
         return version_result
     app_info = version_result.value
-    ui.notify("edition", version=app_info.version, edition=app_info.edition)
+    ui.notify(
+        "installer.version.banner", version=app_info.version, edition=app_info.edition
+    )
 
     # 询问是否启用下载镜像源
     enable_mirrors = ui.ask_enable_mirrors()
@@ -210,7 +223,10 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         layout.temp.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         return err(
-            "Cannot create temp directory", code="temp", path=layout.temp, error_raw=exc
+            "Cannot create temp directory",
+            code="installer.preflight.create_temp_directory_failed",
+            path=layout.temp,
+            error_raw=exc,
         )
 
     # 选择操作前只升级工具。此时退出菜单不会卸载旧后端。
@@ -234,10 +250,10 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
             return ok()
 
         # 提前探测各推理后端的硬件可用性
-        ui.notify("detecting")
+        ui.notify("backend.probe.start")
         hardware = probe(layout)
         if not hardware.cpu.is_ok:
-            ui.notify("cpu_unknown", failure=hardware.cpu)
+            ui.notify("hardware.cpu.detect_failed", failure=hardware.cpu)
         reports = recommend(hardware)
         # 选择推理后端
         choice = ui.ask_backend(reports)
@@ -246,10 +262,14 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
 
     install_result = execute(runner, mode, choice, mirrors=enable_mirrors)
     if not install_result.is_ok:
-        return err("Installation failed", code="failed", inner=install_result)
+        return err(
+            "Installation failed",
+            code="installer.workflow.failed",
+            inner=install_result,
+        )
 
     backend = choice.backend if choice is not None else None
     handoff(runner, backend, language=None if mode == "reinstall_full" else language)
-    ui.notify("done")
+    ui.notify("installer.workflow.completed")
     launch_requested = ui.ask_open_app()
     return ok(launch_requested)

@@ -36,7 +36,9 @@ def patch(runner: Runner, *, restore: bool = False) -> OpResult[None]:
     location = location_result.value
     if not isinstance(location, str) or not Path(location).is_relative_to(exe.parent):
         return err(
-            "Unexpected Ultralytics directory", code="metadata", error_raw=location
+            "Unexpected Ultralytics directory",
+            code="dml.patch.invalid_ultralytics_directory",
+            error_raw=location,
         )
 
     # 两对文件齐全后才开始复制，避免第二个文件缺失时只改了一半。
@@ -46,7 +48,12 @@ def patch(runner: Runner, *, restore: bool = False) -> OpResult[None]:
         destination = package_dir / relative_path
         for path in (source, destination):
             if not path.is_file():
-                return err(f"Missing {path}", code="missing", path=path, error_raw=path)
+                return err(
+                    f"Missing {path}",
+                    code="shared.file.not_found",
+                    path=path,
+                    error_raw=path,
+                )
         copies.append((source, destination))
 
     for source, destination in copies:
@@ -55,7 +62,7 @@ def patch(runner: Runner, *, restore: bool = False) -> OpResult[None]:
         except OSError as exc:
             return err(
                 "DML copy failed",
-                code="patch",
+                code="dml.patch.replace_file_failed",
                 path=destination,
                 error_raw=(source, destination, exc),
             )

@@ -51,7 +51,10 @@ def read_version(path: Path) -> OpResult[AppInfo]:
 
     def invalid(reason: object) -> OpResult[None]:
         return err(
-            f"Invalid version file {path}", code="version", path=path, error_raw=reason
+            f"Invalid version file {path}",
+            code="shared.version.read_or_validate_failed",
+            path=path,
+            error_raw=reason,
         )
 
     try:

@@ -44,11 +44,17 @@ def extract(path: Path) -> OpResult[tuple[Path, Path]]:
                 filename = member_path.name
                 if Path(filename).name != filename or ":" in filename:
                     return err(
-                        "Invalid DLL path", code="archive", error_raw=member.filename
+                        "Invalid DLL path",
+                        code="legacy_trt.archive.extract_failed",
+                        error_raw=member.filename,
                     )
                 dll_path = staged_lib / filename
                 with archive.open(member) as src, dll_path.open("wb") as out:
                     shutil.copyfileobj(src, out)
         return ok((wheel_path, staged_runtime))
     except (KeyError, OSError, EOFError, RuntimeError, zipfile.BadZipFile) as exc:
-        return err("Cannot extract TensorRT", code="archive", error_raw=(path, exc))
+        return err(
+            "Cannot extract TensorRT",
+            code="legacy_trt.archive.extract_failed",
+            error_raw=(path, exc),
+        )

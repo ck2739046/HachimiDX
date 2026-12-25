@@ -65,13 +65,16 @@ def nvidia() -> OpResult[list[GPU]]:
         process = subprocess.run(cmd, check=False, capture_output=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return err(
-            "nvidia-smi failed", code="probe_failed", api="nvidia-smi", error_raw=exc
+            "nvidia-smi failed",
+            code="backend.probe.failed",
+            api="nvidia-smi",
+            error_raw=exc,
         )
 
     if process.returncode != 0:
         return err(
             "nvidia-smi failed",
-            code="probe_failed",
+            code="backend.probe.failed",
             api="nvidia-smi",
             error_raw=process,
         )
