@@ -64,7 +64,7 @@ def _validate(data: dict) -> OpResult[InstallReceipt]:
             or datetime.fromisoformat(created_at).tzinfo is None
         ):
             return err(
-                "Expected a timestamp with time zone",
+                "Expected a timestamp with a time zone in the installation receipt",
                 code="shared.receipt.invalid_fields",
                 error_raw=created_at,
             )
@@ -100,19 +100,19 @@ def read_receipt(path: Path) -> OpResult[InstallReceipt | None]:
         return ok()
     except OSError as exc:
         return err(
-            "Cannot read installation receipt",
+            "Cannot read the installation receipt",
             code="shared.receipt.read_failed",
             error_raw=exc,
         )
     except ValueError as exc:
         return err(
-            "Malformed receipt JSON",
+            "Invalid JSON in the installation receipt",
             code="shared.receipt.invalid_format",
             error_raw=exc,
         )
     if not isinstance(data, dict):
         return err(
-            "Expected a receipt object",
+            "Expected a JSON object in the installation receipt",
             code="shared.receipt.invalid_format",
             error_raw=type(data).__name__,
         )
@@ -145,7 +145,7 @@ def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
         return ok()
     except OSError as exc:
         failure = err(
-            f"Cannot write {path}",
+            f"Cannot write the installation receipt to {path}",
             code="shared.receipt.write_failed",
             path=path,
             error_raw=exc,
@@ -156,7 +156,7 @@ def write_receipt(path: Path, receipt: InstallReceipt) -> OpResult[None]:
                 draft.unlink(missing_ok=True)
             except OSError as cleanup:
                 return err(
-                    "Could not remove draft",
+                    "Cannot delete the temporary installation receipt file",
                     code="shared.receipt.draft_cleanup_failed",
                     error_raw=cleanup,
                     inner=failure,
