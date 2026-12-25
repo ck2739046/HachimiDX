@@ -10,6 +10,9 @@ from .probe_types import Device
 D3D_FEATURE_LEVEL_12_0 = 0xC000
 DXGI_ADAPTER_FLAG_SOFTWARE = 0x00000002
 DXGI_ERROR_NOT_FOUND = 0x887A0002
+KMTQAITYPE_ADAPTERTYPE = 15
+_RENDER_SUPPORTED = 1 << 0
+_INDIRECT_DISPLAY_DEVICE = 1 << 6
 LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800
 
 HRESULT = ctypes.c_long
@@ -29,13 +32,31 @@ class _GUID(ctypes.Structure):
     ]
 
 
+class _LUID(ctypes.Structure):
+    _fields_ = [("LowPart", wintypes.DWORD), ("HighPart", wintypes.LONG)]
+
+
 class _DXGI_ADAPTER_DESC1(ctypes.Structure):
     _fields_ = [
         ("Description", wintypes.WCHAR * 128),
         ("_unused_ids", wintypes.UINT * 4),
         ("_unused_memory", ctypes.c_size_t * 3),
-        ("_unused_luid", ctypes.c_byte * 8),
+        ("AdapterLuid", _LUID),
         ("Flags", wintypes.UINT),
+    ]
+
+
+# d3dkmthk.h 中的 LUID 按两个 32 位字段对齐，句柄紧跟在它们后面。
+class _D3DKMT_OPENADAPTERFROMLUID(ctypes.Structure):
+    _fields_ = [("AdapterLuid", _LUID), ("hAdapter", wintypes.UINT)]
+
+
+class _D3DKMT_QUERYADAPTERINFO(ctypes.Structure):
+    _fields_ = [
+        ("hAdapter", wintypes.UINT),
+        ("Type", wintypes.UINT),
+        ("pPrivateDriverData", ctypes.c_void_p),
+        ("PrivateDriverDataSize", wintypes.UINT),
     ]
 
 
@@ -122,6 +143,47 @@ def _get_adapter_desc(adapter: ctypes.c_void_p) -> _DXGI_ADAPTER_DESC1:
     return desc
 
 
+def _load_adapter_api() -> ctypes.WinDLL | None:
+    # 类型查询只用于排除间接显示设备。系统不提供接口时继续用 DXGI 检测。
+    try:
+        gdi = ctypes.WinDLL("gdi32.dll", winmode=LOAD_LIBRARY_SEARCH_SYSTEM32)
+        gdi.D3DKMTOpenAdapterFromLuid.argtypes = [
+            ctypes.POINTER(_D3DKMT_OPENADAPTERFROMLUID)
+        ]
+        gdi.D3DKMTQueryAdapterInfo.argtypes = [ctypes.POINTER(_D3DKMT_QUERYADAPTERINFO)]
+        # D3DKMT_CLOSEADAPTER 只含一个 UINT 句柄。
+        gdi.D3DKMTCloseAdapter.argtypes = [ctypes.POINTER(wintypes.UINT)]
+    except (OSError, AttributeError):
+        return None
+    return gdi
+
+
+def _is_indirect_display_only(gdi: ctypes.WinDLL, luid: _LUID) -> bool:
+    """间接显示设备可能沿用实体卡的名称和硬件 ID，但没有渲染能力。"""
+    if not (luid.LowPart or luid.HighPart):
+        return False
+    opened = _D3DKMT_OPENADAPTERFROMLUID(luid)
+    if gdi.D3DKMTOpenAdapterFromLuid(ctypes.byref(opened)) < 0:
+        return False
+
+    try:
+        flags = wintypes.UINT()
+        request = _D3DKMT_QUERYADAPTERINFO(
+            opened.hAdapter,
+            KMTQAITYPE_ADAPTERTYPE,
+            ctypes.addressof(flags),
+            ctypes.sizeof(flags),
+        )
+        if gdi.D3DKMTQueryAdapterInfo(ctypes.byref(request)) < 0:
+            return False
+        indirect = bool(flags.value & _INDIRECT_DISPLAY_DEVICE)
+        can_render = bool(flags.value & _RENDER_SUPPORTED)
+        return indirect and not can_render
+    finally:
+        handle = wintypes.UINT(opened.hAdapter)
+        gdi.D3DKMTCloseAdapter(ctypes.byref(handle))
+
+
 def _supports_d3d12(d3d12, adapter: ctypes.c_void_p) -> bool:
     # 输出指针传空时只检查支持情况。成功可返回 S_FALSE (1)，不能只判断等于 0。
     result = d3d12.D3D12CreateDevice(
@@ -134,6 +196,7 @@ def _supports_d3d12(d3d12, adapter: ctypes.c_void_p) -> bool:
 
 
 def _enumerate_d3d12_gpus(dxgi, d3d12) -> list[Device]:
+    gdi = _load_adapter_api()
     factory = _create_dxgi_factory(dxgi)
     try:
         enum_adapters1 = _get_com_method(
@@ -164,11 +227,14 @@ def _enumerate_d3d12_gpus(dxgi, d3d12) -> list[Device]:
                 if desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE:
                     continue
 
+                if gdi is not None and _is_indirect_display_only(gdi, desc.AdapterLuid):
+                    continue
+
                 gpu_name = desc.Description.rstrip("\0")
                 supported = _supports_d3d12(d3d12, adapter)
                 gpus.append(Device(name=gpu_name, supported=supported))
             finally:
-                # 即使跳过软件适配器，也要归还本次枚举取得的引用。
+                # 跳过适配器时也要归还本次枚举取得的引用。
                 _release_com_object(adapter)
 
         return gpus
