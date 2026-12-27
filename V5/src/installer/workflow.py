@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Iterator
 from datetime import datetime
+from enum import Enum, auto
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -23,6 +24,14 @@ if TYPE_CHECKING:
 
 
 Mode = Literal["install_lite", "install_full", "reinstall_full"]
+
+
+class Outcome(Enum):
+    """安装流程的三种正常结果。失败原因由 OpResult 携带。"""
+
+    CANCELLED = auto()
+    INSTALLED = auto()
+    LAUNCH = auto()
 
 
 def _check_required_files(paths: Iterable[Path]) -> OpResult[None]:
@@ -200,25 +209,15 @@ def _upgrade_tools(runner: Runner, *, is_lite: bool) -> None:
             runner.notify("pip.upgrade.skip_warning", failure=upgrade_result)
 
 
-def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | None]:
-    """
-    执行安装流程
-    ok(True):  安装成功，启动 HachimiDX
-    ok(False): 安装成功，不启动 HachimiDX
-    ok(None):  安装中断，用户在菜单选择退出，或重装二次确认时选取消
-    err():     安装失败
-    """
-
-    # 打印 banner
+def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[Outcome]:
+    """运行安装流程。主动退出、完成安装和请求启动由入口分别收尾。"""
+    # 先显示横幅和双语菜单。用户在此退出时，无需读取版本文件。
     ui.banner(layout.assets / "HachimiDX_Banner.txt")
-
-    # 询问语言
     language = ui.ask_language()
-    if language is None:  # 用户选择了 exit
-        return ok()
+    if language is None:
+        return ok(Outcome.CANCELLED)
 
-    # 读取软件版本信息
-    # lite/full 的安装流程不一样
+    # 发行类型决定需要哪些 Python 环境，以及是否显示推理后端菜单。
     version_result: OpResult[AppInfo] = read_version(layout.version)
     if not version_result.is_ok:
         return version_result
@@ -227,10 +226,10 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         "installer.version.banner", version=app_info.version, edition=app_info.edition
     )
 
-    # 询问是否启用下载镜像源
+    # False 表示只用官方源，None 才表示退出安装。
     enable_mirrors = ui.ask_enable_mirrors()
-    if enable_mirrors is None:  # 用户选择了 exit
-        return ok()
+    if enable_mirrors is None:
+        return ok(Outcome.CANCELLED)
 
     # 先确认所需解释器都存在，避免升级主环境后才发现推理环境缺失。
     environments = get_environments(layout, lite=app_info.is_lite)
@@ -242,33 +241,40 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
     runner = Runner(layout, ui.notify, mirrors=enable_mirrors, journal=ui.journal)
     _upgrade_tools(runner, is_lite=app_info.is_lite)
 
-    # 只有 Full 需要选择操作和推理后端
-    choice = None
+    # 只有 Full 需要选择操作和推理后端。
+    choice: Choice | None = None
     mode: Mode
     if app_info.is_lite:
         # Lite 即使收到 reinstall 参数，也只安装主环境。
         mode = "install_lite"
     else:
-        if action not in ("install", "reinstall"):
+        # 从 BAT 指定操作时跳过操作菜单，重装仍需单独确认。
+        if action is None:
             action = ui.ask_action()
-            if action is None:  # 用户选择了 exit
-                return ok()
+            if action is None:
+                return ok(Outcome.CANCELLED)
 
-        mode = "install_full" if action == "install" else "reinstall_full"
-        if mode == "reinstall_full" and not ui.ask_confirm():
-            return ok()
+        if action == "reinstall":
+            # 只有明确选择“是”才继续，“否”和“退出”都保留原有后端。
+            if not ui.ask_confirm():
+                return ok(Outcome.CANCELLED)
+            mode = "reinstall_full"
+        else:
+            mode = "install_full"
 
-        # 提前探测各推理后端的硬件可用性
+        # CPU 名称只影响报告展示，读取失败时仍可选择 ONNX CPU。
         ui.notify("backend.probe.start")
         hardware = probe(layout)
         if not hardware.cpu.is_ok:
             ui.notify("hardware.cpu.detect_failed", failure=hardware.cpu)
-        reports = recommend(hardware)
-        # 选择推理后端
-        choice = ui.ask_backend(reports)
-        if choice is None:  # 用户选择了 exit
-            return ok()
 
+        # 先完成后端和依赖组合的选择，中途退出不会清理旧环境。
+        reports = recommend(hardware)
+        choice = ui.ask_backend(reports)
+        if choice is None:
+            return ok(Outcome.CANCELLED)
+
+    # 安装失败时保留原始失败链，不写入本次成功记录。
     install_result = execute(runner, mode, choice)
     if not install_result.is_ok:
         return err(
@@ -277,8 +283,13 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
             inner=install_result,
         )
 
+    # 重装只交接后端和时间，避免本次菜单语言覆盖主程序的语言和编码器设置。
     backend = choice.backend if choice is not None else None
-    handoff(runner, backend, language=None if mode == "reinstall_full" else language)
+    receipt_language = None if mode == "reinstall_full" else language
+    handoff(runner, backend, language=receipt_language)
+
+    # 先完成交接，再询问是否启动主程序，以便它首次打开就能读取安装选择。
     ui.notify("installer.workflow.completed")
-    launch_requested = ui.ask_open_app()
-    return ok(launch_requested)
+    if ui.ask_open_app():
+        return ok(Outcome.LAUNCH)
+    return ok(Outcome.INSTALLED)

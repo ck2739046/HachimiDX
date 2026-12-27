@@ -127,5 +127,5 @@ class Console(Output):
 
     def ask_open_app(self) -> bool:
         # 安装已经完成，选“退出”和选“否”都表示不启动主程序。
-        question = self.tr("menu.launch.confirm")
+        question = self.tr("menu.launch_app.confirm")
         return self._yes_no(question) is True
