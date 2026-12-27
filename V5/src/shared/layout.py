@@ -34,6 +34,10 @@ class Layout:
         return self.root / "src/version.json"
 
     @property
+    def install_log(self) -> Path:
+        return self.root / "data/logs/install_log.txt"
+
+    @property
     def receipt(self) -> Path:
         return self.root / "data/install_receipt.json"
 

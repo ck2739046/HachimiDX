@@ -1,24 +1,30 @@
 from ..backends.models import Choice, Report
-from .backend_report import details, label, render
-from .color import cyan, green
+from .backend_report import (
+    format_backend_name,
+    format_device_details,
+    show_backend_report,
+)
+from .color import cyan
 
 
 def select(ui, reports: list[Report]) -> Choice | None:
     """先选后端。同一后端有多组可用依赖时，再询问用户要安装哪一组。"""
     # 摘要包含不可用的后端，菜单只列可用项。CPU 保证至少有一项。
     ui.separator()
-    print(cyan(ui.tr("backend.report.title")))
+    ui.line(ui.tr("backend.report.title"), cyan)
     available_reports = []
     for report in reports:
-        print()
-        render(ui, report)
+        ui.line()
+        show_backend_report(ui, report)
         if report.available:
             available_reports.append(report)
 
-    backend_names = [label(report.backend) for report in available_reports]
+    backend_names = [
+        format_backend_name(report.backend) for report in available_reports
+    ]
     recommendation = ui.tr("menu.backend.recommendation", backend=backend_names[0])
     backend_index = ui.choose(
-        ui.tr("menu.backend.title"), backend_names, note=green(recommendation)
+        ui.tr("menu.backend.title"), backend_names, note=recommendation
     )
     if backend_index is None:
         return None
@@ -34,7 +40,7 @@ def select(ui, reports: list[Report]) -> Choice | None:
     for build, cards in groups.items():
         lines = [build.value]
         for card in cards:
-            lines.append("    " + details(ui, card))
+            lines.append("    " + format_device_details(ui, card))
         build_options.append("\n".join(lines))
 
     build_index = ui.choose(ui.tr("menu.backend.choose_dependency_set"), build_options)

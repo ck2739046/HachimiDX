@@ -3,16 +3,16 @@ import subprocess
 import sys
 import traceback
 from datetime import datetime
-from pathlib import Path
+from uuid import uuid4
 
 from shared.layout import Layout
-from shared.op_result import OpResult, err
+from shared.op_result import OpResult, err, format_op_result
 
-from .cli import console_journal
-from .cli.color import cyan, red
+from .cli.color import cyan, yellow
 from .cli.console_icon import set_console_icon
 from .cli.menu import Console
 from .cli.pause import pause
+from .install_log import InstallLog, prepare_log, publish_log
 from .locales import bilingual
 from .workflow import run
 
@@ -36,41 +36,35 @@ def launch(layout: Layout, ui: Console) -> bool:
 
 
 def main(args: list[str]) -> int:
-    """批处理传入日志路径和可选操作 install / reinstall。"""
-
-    if not args:
-        print(bilingual("bootstrap.log.missing_path"))
+    layout = Layout.current()
+    draft = layout.temp / f"installer-{uuid4().hex}.txt"
+    try:
+        layout.temp.mkdir(parents=True, exist_ok=True)
+        prepared = prepare_log(draft, layout.install_log)
+    except OSError as exc:
+        prepared = err(
+            "Cannot create installation log directory",
+            code="bootstrap.log.start_failed",
+            error_raw=(layout.temp, exc),
+        )
+    if not prepared.is_ok:
+        print(yellow(format_op_result(prepared, tr=bilingual)))
         pause()
         return 1
-    log = Path(args[0])
 
-    layout = Layout.current()
     status = 0
     should_pause = True
-
-    # 启动 logger
-    # 第一条输出之前就要接管真实控制台，确保日志包含完整交互。
+    journal = InstallLog(draft)
+    ui = Console(layout.install_log, journal)
     try:
-        journal = console_journal.ConsoleJournal(log)
-        journal.start()
-    except (ImportError, OSError, RuntimeError) as exc:
-        message = bilingual("bootstrap.log.start_failed")
-        print(f"{message} — {log} — {exc}")
-        pause()
-        return 1
-
-    ui = Console(log, cursor_position=journal.cursor_position)
-    try:
-        # 打印启动时间戳
-        print(datetime.now().strftime("%Y/%m/%d %H:%M:%S"))
-
+        ui.line(datetime.now().strftime("%Y/%m/%d %H:%M:%S"))
         if sys.stdout.isatty():
             icon_result = set_console_icon(layout.main_icon)
             if not icon_result.is_ok:
                 ui.diagnostic(icon_result)
 
         # 进入安装流程
-        requested_action = args[1] if len(args) > 1 else None
+        requested_action = args[0] if args else None
         result: OpResult[bool | None] = run(layout, requested_action, ui)
 
         # 处理安装结果
@@ -93,7 +87,7 @@ def main(args: list[str]) -> int:
 
     except (KeyboardInterrupt, EOFError):
         ui.notify("installer.workflow.interrupted")
-        print(cyan(ui.tr("installer.log.path", path=log)))
+        ui.line(ui.tr("installer.log.path", path=ui.log), cyan)
         status = 1
     except Exception as exc:  # noqa: BLE001 — 入口统一记录意外异常和完整堆栈。
         failure = err(
@@ -104,16 +98,14 @@ def main(args: list[str]) -> int:
         )
         status = 1
 
-    finally:
-        # 正常结束、菜单退出和异常中断都需要将最后几行日志写入文件。
-        try:
-            journal.finish()
-        except (OSError, ValueError) as exc:
-            ui.separator()
-            message = bilingual("bootstrap.log.finish_failed")
-            print(red(message) + f" — {log} — {exc!r}")
-            status = 1
-            should_pause = True
+    ui.finish_progress()
+    saved = journal.failure
+    if saved is None:
+        saved = publish_log(draft, layout.install_log)
+    if not saved.is_ok:
+        print(yellow(format_op_result(saved, tr=bilingual)))
+        status = 1
+        should_pause = True
 
     if should_pause:
         pause(colored=True)
@@ -121,5 +113,11 @@ def main(args: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    ctypes.windll.kernel32.SetConsoleTitleW("HachimiDX Installer")
+    kernel = ctypes.windll.kernel32
+    kernel.SetConsoleTitleW("HachimiDX Installer")
+    kernel.GetStdHandle.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(kernel.GetStdHandle(-11))
+    mode = ctypes.c_uint32()
+    if kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+        kernel.SetConsoleMode(handle, mode.value | 0x0001 | 0x0004)
     sys.exit(main(sys.argv[1:]))

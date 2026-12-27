@@ -1,158 +1,28 @@
 import sys
-from collections.abc import Callable
-from pathlib import Path
 from typing import Literal
 
-from shared.op_result import OpResult, format_op_result
 from shared.receipt import Language
 
 from ..backends.models import Choice, Report
 from ..locales import bilingual, en_us, zh_cn
 from .backend_menu import select
-from .color import cyan, green, note_on_hint, red, yellow
+from .color import green, note_on_hint, red, yellow
 from .console_input import quick_edit
-
-# 默认用青色。版本和命令用 str 保留原文，不加 ANSI 颜色。
-_MESSAGE_COLORS = {
-    "installer.version.banner": str,
-    "pip.command.display": str,
-    "installer.encoder.recommended": green,
-    "installer.workflow.completed": green,
-    "installer.workflow.interrupted": yellow,
-}
+from .output import Output
 
 
-class Console:
-    def __init__(
-        self,
-        log: Path,
-        *,
-        cursor_position: Callable[[], tuple[int, int] | None] | None = None,
-    ) -> None:
-        self.log = log
-        self.text = en_us.TEXT  # 默认英语
-        self._cursor_position = cursor_position
-        self._after_separator = None
-        self._line_open = False
-
-    def tr(self, key: str, **params) -> str:
-        if key.startswith("bootstrap."):
-            return bilingual(key).format(**params)
-        if key not in self.text:
-            print(yellow(f"[i18n] {key}"))
-        fallback_template = en_us.TEXT.get(key, key)  # 默认英语
-        template = self.text.get(key, fallback_template)
-        return template.format(**params)
-
-    def separator(self) -> None:
-        # pip 可能还没写 stdout 就报错或被中断。光标没动时复用命令下方的分隔线。
-        cursor = self._cursor_position() if self._cursor_position else None
-        if (
-            cursor is not None
-            and cursor == self._after_separator
-            and not self._line_open
-        ):
-            return
-        # 进度刷新和 pip 最后一行可能未换行。先结束当前行，再留一个空行。
-        if self._line_open or (cursor is not None and cursor[0] != 0):
-            print()
-        self._line_open = False
-        print("\n-----\n", flush=True)
-        if self._cursor_position is not None:
-            self._after_separator = self._cursor_position()
-
-    def banner(self, path: Path) -> None:
-        print()
-        try:
-            title = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
-            warning = bilingual("bootstrap.banner.read_failed")
-            print(yellow(f"{warning} — {path} — {exc!r}"))
-            print("HachimiDX")
-        else:
-            print(cyan(title.rstrip("\r\n")))
-
-    def diagnostic(self, failure: OpResult, prefix: str = "") -> None:
-        diagnostic = format_op_result(failure, tr=self.tr, prefix=prefix)
-        print(yellow(diagnostic))
-
-    def _print_progress(self, completed_bytes: int, total_bytes: int) -> None:
-        # 服务端没有返回文件大小时，total_bytes 为 0，只显示已下载量。
-        completed_mib = completed_bytes / 1024 / 1024
-        message = self.tr("legacy_trt.download.downloaded_size", size=completed_mib)
-        if total_bytes > 0:
-            total_mib = total_bytes / 1024 / 1024
-            percent = completed_bytes * 100 / total_bytes
-            if completed_bytes < total_bytes:
-                percent = min(percent, 99.9)
-            message += self.tr(
-                "legacy_trt.download.total_and_percent",
-                total=total_mib,
-                percent=percent,
-            )
-
-        # 回到本行开头刷新进度，避免每个数据块都打印一行。
-        print("\r" + message, end="", flush=True)
-        self._line_open = True
-
-    def notify(self, code: str, *, failure: OpResult | None = None, **params) -> None:
-        if code == "event.legacy_trt.download_progress":
-            self._print_progress(params["completed"], params["total"])
-            return
-
-        if code == "event.pip.stderr":
-            line = params["line"]
-            if line.startswith("ERROR:"):
-                # pip 仍在运行，最终结果可能是换源重试或非致命警告。
-                self.separator()
-            elif line.startswith("WARNING:"):
-                body, newline, _ = line.partition("\n")
-                line = yellow(body) + newline
-            print(line, end="", flush=True)
-            self._line_open = not line.endswith("\n")
-            return
-
-        self.separator()
-        if failure is None:
-            color = (
-                green
-                if code.endswith((".success", "_success"))
-                else _MESSAGE_COLORS.get(code, cyan)
-            )
-            message = self.tr(code, **params)
-            print(color(message))
-            if code == "pip.command.display":
-                # 后面由 pip 直接输出，提前分段。
-                self.separator()
-            return
-
-        # 诊断已包含本次失败的译文时，不再重复打印标题。
-        if code != "event.installer.fatal" and not any(
-            issue.code == code for issue in failure.issues
-        ):
-            print(yellow(self.tr(code, **params)))
-        self.diagnostic(failure)
-        if "stack" in params:
-            print(params["stack"], end="")
-
-        # 换源时下一个命令紧随其后，日志路径只在最终结果处显示。
-        if code not in ("pip.install.retry_mirror", "pip.upgrade.retry_mirror"):
-            log_message = self.tr("installer.log.path", path=self.log)
-            print(cyan(log_message))
-        if code == "event.installer.fatal":
-            self.separator()
-
+class Console(Output):
     def choose(self, title, options, default_option_index=0, note="") -> int | None:
         """打印选择菜单，读取用户输入，校验后返回选中项的索引"""
         self.separator()
-        print(title)
-        print()
+        self.line(title)
+        self.line()
         self._print_options(
             self.text, options, default_option_index=default_option_index
         )
         if note:
-            print(note)
-            print()
+            self.line(note, green)
+            self.line()
         # 单个 option 的文本可能有多行
         # 此处 name 仅取第一行
         default_option = options[default_option_index]
@@ -173,7 +43,7 @@ class Console:
         en, zh = en_us.TEXT, zh_cn.TEXT
         self.separator()
         for text in (en, zh):
-            print(text["menu.language.title"])
+            self.line(text["menu.language.title"])
             self._print_options(
                 text,
                 [
@@ -194,8 +64,8 @@ class Console:
             ),
         )
 
-    @staticmethod
     def _ask(
+        self,
         option_count,
         default_option_index,
         *,
@@ -220,10 +90,12 @@ class Console:
                     msvcrt.getch()
             with quick_edit():
                 answer = input(input_prompt).strip()
+            self.journal.append(input_prompt_msg + " -> " + answer)
             # 直接回车，选择默认选项
             if not answer:
                 selected = green(default_option_selected_msg)
                 print(note_on_hint(input_prompt, selected))
+                self.journal.append(default_option_selected_msg)
                 return default_option_index
             # exit
             if answer == "0":
@@ -234,22 +106,24 @@ class Console:
             if answer in map(str, range(1, option_count + 1)):
                 return int(answer) - 1
             # 输入无效
-            print(red(invalid_input_msg))
+            self.line(invalid_input_msg, red)
 
-    @staticmethod
-    def _print_options(text, options, default_option_index) -> None:
+    def _print_options(self, text, options, default_option_index) -> None:
         for index, option in enumerate(options):
             # 默认标记只跟在选项标题行后；多行选项的详情不受影响。
             marker = (
-                green(text["menu.choice.default_marker"])
+                text["menu.choice.default_marker"]
                 if index == default_option_index
                 else ""
             )
             first_line, newline, rest = option.partition("\n")
             # 打印的选项索引从 1 开始
             # 因为 0 是固定 exit
-            print(f"{index + 1}. {first_line}{marker}{newline}{rest}")
-        print("0. " + text["menu.choice.exit"] + "\n")
+            self._write(
+                f"{index + 1}. {first_line}{marker}{newline}{rest}",
+                f"{index + 1}. {first_line}{green(marker)}{newline}{rest}",
+            )
+        self.line("0. " + text["menu.choice.exit"] + "\n")
 
     def ask_language(self) -> Language | None:
         answer = self.choose_language()
@@ -282,9 +156,9 @@ class Console:
 
     def ask_confirm(self) -> bool | None:
         # 重装会卸载旧后端，直接按回车默认取消。
-        warning = yellow(self.tr("menu.reinstall.remove_existing_warning"))
+        self.line(self.tr("menu.reinstall.remove_existing_warning"), yellow)
         question = self.tr("menu.reinstall.confirm")
-        return self._yes_no(f"{warning}\n{question}", default=1)
+        return self._yes_no(question, default=1)
 
     def ask_backend(self, reports: list[Report]) -> Choice | None:
         return select(self, reports)

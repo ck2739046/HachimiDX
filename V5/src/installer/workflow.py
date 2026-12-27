@@ -238,19 +238,8 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
     if not files_result.is_ok:
         return files_result
 
-    # 创建临时目录
-    try:
-        layout.temp.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        return err(
-            "Cannot create temp directory",
-            code="installer.preflight.create_temp_directory_failed",
-            path=layout.temp,
-            error_raw=exc,
-        )
-
     # 选择操作前只升级工具。此时退出菜单不会卸载旧后端。
-    runner = Runner(layout, ui.notify, mirrors=enable_mirrors)
+    runner = Runner(layout, ui.notify, mirrors=enable_mirrors, journal=ui.journal)
     _upgrade_tools(runner, is_lite=app_info.is_lite)
 
     # 只有 Full 需要选择操作和推理后端

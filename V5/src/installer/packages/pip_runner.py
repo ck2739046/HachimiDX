@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,6 +9,7 @@ from shared.layout import Layout
 from shared.op_result import OpResult, err, ok
 
 from ..backends.models import Build
+from ..install_log import InstallLog
 from .requirements import Install
 
 # 两份列表都按尝试顺序排列，最后一项是关闭镜像时使用的官方源。
@@ -85,6 +85,7 @@ class Runner:
     layout: Layout
     notify: Callable
     mirrors: bool
+    journal: InstallLog
 
     def query(self, exe: Path, script: str, timeout: int = 30) -> OpResult[object]:
         """在指定环境中查询信息，具体返回值的类型由调用者校验。"""
@@ -139,32 +140,19 @@ class Runner:
             )
         return ok()
 
-    def _forward_pip_stderr(self, read_fd: int) -> None:
-        with os.fdopen(read_fd, encoding="utf-8", errors="replace") as stream:
-            for line in stream:
-                self.notify("event.pip.stderr", line=line)
-
     def run_pip(
         self, exe: Path, *args: str, failure_code: str = "pip.install.failed"
     ) -> OpResult[None]:
-        cmd = [str(exe), "-m", "pip", *args]
+        # 安装、升级和卸载共用本次草稿。命令本身先落盘，便于排查 pip 启动失败。
+        cmd = [str(exe), "-m", "pip", "--log", str(self.journal.path), *args]
         display_command = subprocess.list2cmdline(cmd)
         self.notify("pip.command.display", cmd=display_command)
+        log_size_before = self.journal.size()
         try:
-            # stdout 直连控制台，保留 pip 的实时进度。单独转发 stderr，
-            # 让 CLI 在错误前分段，Ctrl+C 时也要读完 pip 最后的取消提示。
-            with ThreadPoolExecutor(max_workers=1) as pool:
-                read_fd, write_fd = os.pipe()
-                with os.fdopen(write_fd, "wb") as stderr:
-                    reader = pool.submit(self._forward_pip_stderr, read_fd)
-                    proc = subprocess.run(
-                        cmd,
-                        check=False,
-                        cwd=self.layout.root,
-                        env=portable_env(self.layout),
-                        stderr=stderr,
-                    )
-                reader.result()
+            # 保持两个流直连终端。pip 自行显示动态进度并追加详细日志。
+            proc = subprocess.run(
+                cmd, check=False, cwd=self.layout.root, env=portable_env(self.layout)
+            )
         except OSError as exc:
             return err(
                 "Cannot run pip",
@@ -172,6 +160,11 @@ class Runner:
                 path=exe,
                 error_raw=(cmd, exc),
             )
+        # pip 可能没有追加任何明细。文件大小只用于日志提示，成败由退出码决定。
+        has_details = self.journal.size() > log_size_before
+        self.notify(
+            "event.pip.finished", status=proc.returncode, has_details=has_details
+        )
         if proc.returncode != 0:
             # 失败是否会中止安装由调用方决定。进程未启动时没有返回码。
             return err(
