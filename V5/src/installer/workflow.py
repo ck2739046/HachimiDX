@@ -55,9 +55,11 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
             error_raw=(mode, choice),
         )
 
-    envs = tuple(environments(runner.layout, lite=is_lite))
-    required_files = [exe for exe, _ in envs]
+    # 先检查所有文件是否齐全，再逐个运行解释器。两次遍历共用同一份清单。
+    environments = tuple(get_environments(runner.layout, lite=is_lite))
+    required_files = [python_exe for python_exe, _ in environments]
     if choice is not None and choice.backend == Backend.DML:
+        # 同时检查补丁和原件，避免卸载旧后端后才发现无法应用或恢复补丁。
         required_files.extend(dml.sources())
         required_files.extend(dml.sources(restore=True))
 
@@ -65,10 +67,10 @@ def preflight(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[Non
     if not files_result.is_ok:
         return files_result
 
-    for exe, minor in envs:
-        result = runner.check_python(exe, minor)
-        if not result.is_ok:
-            return result
+    for python_exe, minor_version in environments:
+        check_result = runner.check_python(python_exe, minor_version)
+        if not check_result.is_ok:
+            return check_result
     return ok()
 
 
@@ -100,14 +102,15 @@ def _remove_old_backend(runner: Runner) -> OpResult[None]:
     return ok()
 
 
-def execute(
-    runner: Runner, mode: Mode, choice: Choice | None, *, mirrors: bool
-) -> OpResult[None]:
+def execute(runner: Runner, mode: Mode, choice: Choice | None) -> OpResult[None]:
+    """按安装模式准备环境，再按所选后端的依赖顺序逐组安装。"""
+    # 工具升级失败可以继续。真正卸载或安装依赖前，必须重新确认环境可用。
     preflight_result = preflight(runner, mode, choice)
     if not preflight_result.is_ok:
         return preflight_result
 
     if mode == "reinstall_full":
+        # 重装仅修改推理环境。先恢复共享文件，再卸载旧后端。
         _restore_dml_originals(runner)
         cleanup_result = _remove_old_backend(runner)
         if not cleanup_result.is_ok:
@@ -115,20 +118,19 @@ def execute(
 
     runner.notify("installer.dependencies.install_start")
     if mode != "reinstall_full":
-        step = main_packages(is_lite=mode == "install_lite")
-        result = runner.install(runner.layout.main_python_exe, step, mirrors=mirrors)
-        if not result.is_ok:
-            return result
+        main_step = main_packages(is_lite=mode == "install_lite")
+        main_result = runner.install(runner.layout.main_python_exe, main_step)
+        if not main_result.is_ok:
+            return main_result
 
+    # 通过预检后，只有 Lite 没有推理后端。
     if choice is None:
         return ok()
 
     for step in inference_packages(choice):
-        result = runner.install(
-            runner.layout.inference_python_exe, step, mirrors=mirrors
-        )
-        if not result.is_ok:
-            return result
+        step_result = runner.install(runner.layout.inference_python_exe, step)
+        if not step_result.is_ok:
+            return step_result
 
     # 这两个后端在 pip 安装完成后还需要部署额外的文件。
     if choice.is_legacy_trt:
@@ -163,6 +165,7 @@ def handoff(runner: Runner, backend: Backend | None, language: Language | None) 
                 "installer.encoder.keep_settings_warning", failure=encoder_result
             )
 
+    # 编码器检测失败时省略该字段，其余选择仍然可以交给主程序。
     receipt = InstallReceipt(
         created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
         language=language,
@@ -171,26 +174,30 @@ def handoff(runner: Runner, backend: Backend | None, language: Language | None) 
     )
     write_result = write_receipt(runner.layout.receipt, receipt)
     if not write_result.is_ok:
+        # 依赖已经装好，交接文件写入失败只需警告。
         runner.notify("installer.receipt.handoff_warning", failure=write_result)
 
 
-def environments(layout: Layout, lite: bool) -> Iterator[tuple[Path, int]]:
-    """依次给出解释器路径和要求的 Python 3 次版本号。"""
+def get_environments(layout: Layout, lite: bool) -> Iterator[tuple[Path, int]]:
+    """依次给出解释器路径和 Python 3 次版本号。Lite 只使用 3.15 主环境。"""
     yield layout.main_python_exe, 15
     if not lite:
         yield layout.inference_python_exe, 11
 
 
-def _upgrade_tools(runner: Runner, *, is_lite: bool, mirrors: bool) -> None:
+def _upgrade_tools(runner: Runner, *, is_lite: bool) -> None:
     """每个环境单独尝试升级。某个环境升级失败时仍继续后面的流程。"""
-    tools = Install(packages=("pip", "wheel"))
-    for exe, minor in environments(runner.layout, lite=is_lite):
-        runner.notify("pip.upgrade.start", path=exe)
-        result = runner.check_python(exe, minor)
-        if result.is_ok:
-            result = runner.install(exe, tools, mirrors=mirrors, upgrade=True)
-        if not result.is_ok:
-            runner.notify("pip.upgrade.skip_warning", failure=result)
+    tools = Install(packages=("pip", "wheel"), success_code="pip.upgrade.success")
+    for python_exe, minor_version in get_environments(runner.layout, lite=is_lite):
+        runner.notify("pip.upgrade.start", path=python_exe)
+        check_result = runner.check_python(python_exe, minor_version)
+        if not check_result.is_ok:
+            runner.notify("pip.upgrade.skip_warning", failure=check_result)
+            continue
+
+        upgrade_result = runner.install(python_exe, tools, upgrade=True)
+        if not upgrade_result.is_ok:
+            runner.notify("pip.upgrade.skip_warning", failure=upgrade_result)
 
 
 def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | None]:
@@ -226,8 +233,8 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         return ok()
 
     # 先确认所需解释器都存在，避免升级主环境后才发现推理环境缺失。
-    envs = environments(layout, lite=app_info.is_lite)
-    files_result = _check_required_files(exe for exe, _ in envs)
+    environments = get_environments(layout, lite=app_info.is_lite)
+    files_result = _check_required_files(python_exe for python_exe, _ in environments)
     if not files_result.is_ok:
         return files_result
 
@@ -243,8 +250,8 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         )
 
     # 选择操作前只升级工具。此时退出菜单不会卸载旧后端。
-    runner = Runner(layout, ui.notify)
-    _upgrade_tools(runner, is_lite=app_info.is_lite, mirrors=enable_mirrors)
+    runner = Runner(layout, ui.notify, mirrors=enable_mirrors)
+    _upgrade_tools(runner, is_lite=app_info.is_lite)
 
     # 只有 Full 需要选择操作和推理后端
     choice = None
@@ -273,7 +280,7 @@ def run(layout: Layout, action: str | None, ui: "Console") -> OpResult[bool | No
         if choice is None:  # 用户选择了 exit
             return ok()
 
-    install_result = execute(runner, mode, choice, mirrors=enable_mirrors)
+    install_result = execute(runner, mode, choice)
     if not install_result.is_ok:
         return err(
             "Installation failed",

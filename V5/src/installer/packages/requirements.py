@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from shared.receipt import Backend
@@ -57,7 +57,7 @@ class Install:
     packages: tuple[str, ...]
     source: Literal["pypi", "nvidia"] | Build = "pypi"
     conflicts: tuple[str, ...] = ()
-    success_code: str = "pip.install.success"
+    success_code: str = field(kw_only=True)
 
 
 def main_packages(is_lite: bool) -> Install:
@@ -66,6 +66,8 @@ def main_packages(is_lite: bool) -> Install:
 
 
 def inference_packages(choice: Choice) -> tuple[Install, ...]:
+    """按安装顺序生成推理环境的依赖步骤，每一步对应一组 pip 参数。"""
+    # cu118 需要成套使用较早的 Torch、图像处理库和 ONNX Runtime。
     build = Build(choice.build)
     if build == Build.CU118:
         torch_version, torchvision_version = "2.3.1", "0.18.1"
@@ -75,6 +77,7 @@ def inference_packages(choice: Choice) -> tuple[Install, ...]:
     else:
         torch_version, torchvision_version = "2.11.0", "0.26.0"
         image_packages = ("numpy==2.4.6", OPENCV)
+        # DirectML 和 NCNN 都使用 CPU 版 Torch，仍需按后端选择 Runtime。
         if build == Build.CU130:
             runtime = "onnxruntime-gpu==1.32.0"
             runtime_success = "packages.onnxruntime.gpu_install_success"

@@ -70,7 +70,6 @@ TEXT = {
     "pip.upgrade.failed": "pip 和 wheel 升级失败（返回码 {status}）。",
     "pip.upgrade.skip_warning": "跳过 pip 和 wheel 升级，继续安装。",
     # pip 安装、卸载和冲突检查
-    "pip.install.success": "依赖安装成功。",
     "pip.install.failed": "依赖安装失败（返回码 {status}）。",
     "pip.install.retry_mirror": "正在切换至 {url} 重试安装…",
     "pip.uninstall.success": "依赖卸载成功。",

@@ -70,7 +70,6 @@ TEXT = {
     "pip.upgrade.failed": "Failed to upgrade pip and wheel (exit code {status}).",
     "pip.upgrade.skip_warning": "Skipping the pip and wheel upgrade. Continuing installation.",
     # pip 安装、卸载和冲突检查
-    "pip.install.success": "Dependencies installed successfully.",
     "pip.install.failed": "Dependency installation failed (exit code {status}).",
     "pip.install.retry_mirror": "Switching to {url} to retry the installation…",
     "pip.uninstall.success": "Dependencies uninstalled successfully.",

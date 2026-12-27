@@ -12,7 +12,7 @@ from shared.op_result import OpResult, err, ok
 from ..backends.models import Build
 from .requirements import Install
 
-# 最后一个源固定是官方源
+# 两份列表都按尝试顺序排列，最后一项是关闭镜像时使用的官方源。
 PYPI_MIRRORS = (
     ("-i", "https://pypi.tuna.tsinghua.edu.cn/simple"),
     ("-i", "https://mirrors.cloud.tencent.com/pypi/simple"),
@@ -20,7 +20,7 @@ PYPI_MIRRORS = (
     ("-i", "https://mirrors.aliyun.com/pypi/simple"),
     ("-i", "https://pypi.org/simple"),
 )
-# 最后一个源固定是官方源
+# PyTorch 的下载地址还要拼上 cpu、cu118 或 cu130。-f 指向 wheel 列表页。
 TORCH_MIRRORS = (
     ("-i", "https://mirrors.nju.edu.cn/pytorch/whl/"),
     ("-i", "https://mirror.sjtu.edu.cn/pytorch-wheels/"),
@@ -84,6 +84,7 @@ def portable_env(layout: Layout) -> dict[str, str]:
 class Runner:
     layout: Layout
     notify: Callable
+    mirrors: bool
 
     def query(self, exe: Path, script: str, timeout: int = 30) -> OpResult[object]:
         """在指定环境中查询信息，具体返回值的类型由调用者校验。"""
@@ -179,65 +180,60 @@ class Runner:
         return ok()
 
     def install(
-        self, exe: Path, step: Install, *, mirrors: bool, upgrade: bool = False
+        self, exe: Path, step: Install, *, upgrade: bool = False
     ) -> OpResult[None]:
         # 清理只在首次安装前执行，切换镜像时不重复卸载。
         if step.conflicts:
-            result = self._clear_conflicts(exe, step)
-            if not result.is_ok:
-                return result
+            cleanup_result = self._clear_conflicts(exe, step)
+            if not cleanup_result.is_ok:
+                return cleanup_result
 
         if upgrade:
             flags = ("--upgrade",)
             failure_code = "pip.upgrade.failed"
-            success_code = "pip.upgrade.success"
             retry_code = "pip.upgrade.retry_mirror"
         else:
             flags = ()
             failure_code = "pip.install.failed"
-            success_code = step.success_code
             retry_code = "pip.install.retry_mirror"
 
+        # Torch 使用独立的 wheel 索引。NVIDIA 包仍从 PyPI 查询，额外添加官方源。
         sources = PYPI_MIRRORS
-
-        # 特例: Torch 使用独立的 wheel 索引
         if isinstance(step.source, Build):
-            # 获取具体 build: cpu/cu118/cu130
             build = step.source.value
-            # 将 build 拼接到镜像源的 URL 上
-            sources = tuple((key, url + build) for key, url in TORCH_MIRRORS)
-
-        # 特例: nvidia 需要指定额外的源
+            sources = tuple((flag, url + build) for flag, url in TORCH_MIRRORS)
         elif step.source == "nvidia":
             flags = (*flags, "--extra-index-url", "https://pypi.nvidia.com")
 
-        # 最后一个源固定是官方源
-        if not mirrors:
+        # 禁用镜像时仅尝试官方源，启用时逐个尝试直到成功。
+        if not self.mirrors:
             sources = sources[-1:]
 
         for index, source in enumerate(sources):
             # fmt: off
-            result = self.run_pip(
+            install_result = self.run_pip(
                 exe,                          # python.exe
                 "install",
                 *step.packages,               # 要安装的库
                 *flags,                       # 额外的 pip 参数
                 "--no-warn-script-location",  # 避免 pip 打印脚本位置警告
-                *source,                      # 指定 PyPI 源
+                *source,                      # 当前源的选项和 URL
                 failure_code=failure_code,
             )
             # fmt: on
-            if result.is_ok:
+            if install_result.is_ok:
                 if isinstance(step.source, Build):
-                    self.notify(success_code, build=step.source.value)
+                    self.notify(step.success_code, build=step.source.value)
                 else:
-                    self.notify(success_code)
-                return result
-            # 最后一次失败交给上层决定是中止安装还是继续。
-            if index < len(sources) - 1:
-                next_url = sources[index + 1][1]
-                self.notify(retry_code, url=next_url, failure=result)
-        return result
+                    self.notify(step.success_code)
+                return install_result
+
+            # 有下一个源时才提示重试。最后一次失败交给调用方决定是否中止安装。
+            next_index = index + 1
+            if next_index < len(sources):
+                _, next_url = sources[next_index]
+                self.notify(retry_code, url=next_url, failure=install_result)
+        return install_result
 
     def uninstall(
         self, exe: Path, packages: Iterable[str], *, conflicts: bool = False
@@ -275,42 +271,34 @@ class Runner:
     def _clear_conflicts(self, exe: Path, step: Install) -> OpResult[None]:
         """有冲突时一并卸载已安装的目标包，并在同一解释器中复查。"""
 
-        # 卸载前，先获取当前已安装的包集合
-        result = self.get_installed_pkgs(exe)
-        if not result.is_ok:
-            return result
-        before = result.value
+        installed_result = self.get_installed_pkgs(exe)
+        if not installed_result.is_ok:
+            return installed_result
+        installed = installed_result.value
 
-        # 规范化冲突包名 (假设 conflicts 本身不带版本号)
+        # 没有互斥包时保留已安装的目标包，交给 pip 自行判断是否需要更新。
         conflicts = {_normalize_package_name(name) for name in step.conflicts}
-        # 如果有冲突包当前已安装，需要卸载掉
-        to_remove = before.intersection(conflicts)
+        to_remove = installed.intersection(conflicts)
         if not to_remove:
             return ok()
 
-        # 三个 ONNX Runtime 发行包共享 onnxruntime/ 目录
-        # 卸载冲突包可能删除目标包的文件，但目标包的发行记录仍然存在
-        # 导致 pip 误判目标包已安装
-        # onnx 推荐的做法是卸载掉所有 ONNX Runtime 发行包，确保干净安装
-        targets = {
-            _normalize_package_name(package.partition("==")[0])
-            for package in step.packages
-        }
-        # 如果有目标包当前已安装，也一并卸载掉，确保干净安装
-        to_remove.update(before.intersection(targets))
-        # 执行卸载
-        result = self.uninstall(exe, sorted(to_remove), conflicts=True)
-        if not result.is_ok:
-            return result
+        # 三个 ONNX Runtime 发行包共用 onnxruntime/ 目录。只卸载冲突包可能
+        # 删掉目标包的文件却留下安装记录，导致 pip 误判目标包已安装。
+        targets = set()
+        for package in step.packages:
+            package_name = package.partition("==")[0]
+            targets.add(_normalize_package_name(package_name))
+        to_remove.update(installed.intersection(targets))
 
-        # 卸载后，再次获取已安装的包集合
-        result = self.get_installed_pkgs(exe)
-        if not result.is_ok:
-            return result
-        after = result.value
-        # 检查卸载后，冲突包和目标包是否都已被清理掉
-        # after ∩ (conflicts ∪ targets)
-        remaining = after.intersection(conflicts | targets)
+        uninstall_result = self.uninstall(exe, sorted(to_remove), conflicts=True)
+        if not uninstall_result.is_ok:
+            return uninstall_result
+
+        # 在同一解释器中复查所有互斥包和目标包，确认清理干净后才能继续安装。
+        recheck_result = self.get_installed_pkgs(exe)
+        if not recheck_result.is_ok:
+            return recheck_result
+        remaining = recheck_result.value.intersection(conflicts | targets)
         if remaining:
             return err(
                 "Packages remain after uninstall",

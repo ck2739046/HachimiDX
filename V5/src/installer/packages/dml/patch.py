@@ -56,6 +56,7 @@ def patch(runner: Runner, *, restore: bool = False) -> OpResult[None]:
                 )
         copies.append((source, destination))
 
+    # 应用和恢复使用同一组目标路径，只切换复制来源。
     for source, destination in copies:
         try:
             shutil.copyfile(source, destination)
