@@ -1,0 +1,86 @@
+{
+    "$help": "https://aka.ms/terminal-documentation",
+    "$schema": "https://aka.ms/terminal-profiles-schema",
+    "actions": [],
+    "alwaysShowTabs": false,
+    "defaultProfile": "{97251c5e-1226-4bf3-882e-d49231f48e24}",
+    "disableAnimations": true,
+    "disabledProfileSources":
+    [
+        "Windows.Terminal.Wsl",
+        "Windows.Terminal.Azure",
+        "Windows.Terminal.PowershellCore",
+        "Windows.Terminal.VisualStudio",
+        "Windows.Terminal.SSH"
+    ],
+    "initialCols": 112,
+    "initialRows": 32,
+    "keybindings": [],
+    "newTabMenu":
+    [
+        {
+            "type": "remainingProfiles"
+        }
+    ],
+    "profiles":
+    {
+        "defaults": {},
+        "list":
+        [
+            {
+                "closeOnExit": "always",
+                "colorScheme": "Hachi",
+                "font":
+                {
+                    "face": "Consolas, SimHei, Segoe UI Symbol",
+                    "size": 12
+                },
+                "guid": "{97251c5e-1226-4bf3-882e-d49231f48e24}",
+                "historySize": 1500,
+                "icon": "%WT_SETTINGS_DIR%\\..\\..\\icons\\main.ico",
+                "name": "HachimiDX",
+                "padding": "10, 8",
+                "suppressApplicationTitle": false,
+                "tabTitle": "HachimiDX Installer"
+            },
+            {
+                "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "hidden": false,
+                "name": "Windows PowerShell"
+            },
+            {
+                "guid": "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
+                "hidden": false,
+                "name": "Command Prompt"
+            }
+        ]
+    },
+    "schemes":
+    [
+        {
+            "background": "#13171D",
+            "black": "#13171D",
+            "blue": "#487BE1",
+            "brightBlack": "#7E8A94",
+            "brightBlue": "#7DACFF",
+            "brightCyan": "#69E8FF",
+            "brightGreen": "#74E69E",
+            "brightPurple": "#DEA7EF",
+            "brightRed": "#FF8380",
+            "brightWhite": "#FFFFFF",
+            "brightYellow": "#FFD874",
+            "cursorColor": "#FFFFFF",
+            "cyan": "#42BEDB",
+            "foreground": "#DEE6EC",
+            "green": "#51C47E",
+            "name": "Hachi",
+            "purple": "#C483DB",
+            "red": "#E86766",
+            "selectionBackground": "#FFFFFF",
+            "white": "#DEE6EC",
+            "yellow": "#EABF58"
+        }
+    ],
+    "showTabsInTitlebar": false,
+    "themes": []
+}

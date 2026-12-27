@@ -15,8 +15,10 @@ src/installer/packages/dml/modified/
 src/installer/packages/dml/original/
 
 src/assets/ffmpeg/
+src/assets/terminal/
 
 src/for_release_only/MajdataEdit/
 src/for_release_only/MajdataView/
 src/for_release_only/ffmpeg*.7z
 src/for_release_only/python_portable/*.7z
+src/for_release_only/terminal/*.zip
