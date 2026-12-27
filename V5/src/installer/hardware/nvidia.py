@@ -32,7 +32,8 @@ def parse_gpus(text: str) -> list[GPU]:
         # 单独解析每一行，某张卡的 CSV 损坏不会导致其他卡消失。
         try:
             reader = csv.reader([line], skipinitialspace=True, strict=True)
-            fields = [column.strip() for column in next(reader)]
+            columns = next(reader)
+            fields = [column.strip() for column in columns]
         except csv.Error:
             fields = [line]
 
@@ -41,6 +42,7 @@ def parse_gpus(text: str) -> list[GPU]:
             fields.append("")
         name, sm_text, driver_text, memory_text = fields[:4]
 
+        # 显存可能为 N/A。保留计算能力和驱动信息，供 ONNX CUDA 单独判断。
         vram_mib = None
         if re.fullmatch("[0-9]{1,9}", memory_text):
             vram_mib = int(memory_text)

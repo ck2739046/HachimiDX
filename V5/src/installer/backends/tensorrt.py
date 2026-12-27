@@ -6,6 +6,7 @@ from ..hardware.nvidia import GPU
 from .models import Candidate
 from .onnx import cuda
 
+# nvidia-smi 按整 MiB 报告显存。2.8 GiB 向上取整为 2868 MiB，显示值不参与判断。
 MIN_MIB = ceil(2.8 * 1024)
 
 

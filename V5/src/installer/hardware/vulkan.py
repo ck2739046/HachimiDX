@@ -6,6 +6,7 @@ from .probe_types import Device
 
 _MAX_ENUMERATION_ATTEMPTS = 3
 
+VK_API_VERSION_1_0 = 1 << 22
 VK_SUCCESS = 0
 VK_INCOMPLETE = 5
 VK_STRUCTURE_TYPE_APPLICATION_INFO = 0
@@ -77,11 +78,6 @@ class _VkQueueFamilyProperties(ctypes.Structure):
     ]
 
 
-def _make_version(major: int, minor: int, patch: int) -> int:
-    # Vulkan 1.0 的 VK_MAKE_VERSION 将三段版本号打包到同一个 32 位整数。
-    return (major << 22) | (minor << 12) | patch
-
-
 def _configure_vulkan_functions(vulkan) -> None:
     vulkan.vkCreateInstance.argtypes = [
         ctypes.POINTER(_VkInstanceCreateInfo),
@@ -119,10 +115,10 @@ def _create_instance(vulkan) -> VkInstance:
         sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,
         pNext=None,
         pApplicationName=b"HachimiDX Installer",
-        applicationVersion=_make_version(1, 0, 0),
+        applicationVersion=VK_API_VERSION_1_0,
         pEngineName=None,
         engineVersion=0,
-        apiVersion=_make_version(1, 0, 0),
+        apiVersion=VK_API_VERSION_1_0,
     )
     create_info = _VkInstanceCreateInfo(
         sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,

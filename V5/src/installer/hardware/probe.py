@@ -67,6 +67,7 @@ def native(layout: Layout, api: str) -> OpResult[list[Device]]:
             error_raw=(proc, exc),
         )
 
+    # 进程正常退出且 JSON 可解析后，还要确认每台设备都包含名称和支持状态。
     devices = _parse_devices(rows)
     if devices is None:
         return err(
