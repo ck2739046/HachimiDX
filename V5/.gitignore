@@ -14,7 +14,7 @@ v5_docs/
 src/installer/packages/dml/modified/
 src/installer/packages/dml/original/
 
-src/assets/
+src/assets/ffmpeg/
 
 src/for_release_only/MajdataEdit/
 src/for_release_only/MajdataView/
