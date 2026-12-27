@@ -60,7 +60,7 @@ class Report:
 
     @property
     def groups(self) -> dict[Build, list[Candidate]]:
-        """只对可用设备分组，按第一次出现的顺序列出各组。"""
+        """按构建版本合并可用设备。字典保留首次出现的顺序，供菜单按索引选择。"""
         groups = {}
         for device in self.devices:
             build = device.build

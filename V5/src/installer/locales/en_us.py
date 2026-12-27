@@ -20,11 +20,9 @@ TEXT = {
     "menu.choice.exit": "Exit",
     "menu.choice.yes": "Yes",
     "menu.choice.no": "No",
-    "menu.choice.default_marker": " (Default)",
-    "menu.choice.default_hint": "Press Enter to accept the default option",
-    "menu.choice.input_prompt": "Enter the option number",
-    "menu.choice.invalid_input": "Invalid input. Please try again.",
-    "menu.choice.default_selected": 'Defaulting to "{option}".',
+    "menu.choice.move": "Select",
+    "menu.choice.enter": "Enter",
+    "menu.choice.confirm": "Confirm",
     # 安装选项和重装确认
     "menu.mirrors.enable_pypi_mirrors": "Use PyPI mirrors for faster downloads? Recommended only in mainland China.",
     "menu.action.title": "Choose an action",
@@ -42,7 +40,7 @@ TEXT = {
     "backend.report.unknown_cpu": "Unknown CPU",
     "backend.report.no_gpu_detected": "No usable GPU detected.",
     "menu.backend.title": "Select an inference backend to install",
-    "menu.backend.recommendation": "We recommend installing {backend}.",
+    "menu.backend.recommendation": "Recommended",
     "menu.backend.choose_dependency_set": "Select a dependency set to install",
     # 各后端不满足硬件要求的原因
     "backend.requirement.missing_gpu_specs": "Required GPU information is missing.",

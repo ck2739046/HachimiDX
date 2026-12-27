@@ -21,7 +21,7 @@ def green(s: str) -> str:
 
 
 def red(s: str) -> str:
-    """红色：表示失败/错误提示（安装失败、文件未找到、非法输入、报错等）"""
+    """红色：表示失败/错误提示（安装失败、文件未找到、报错等）"""
     return f"{RED}{s}{RESET}"
 
 
@@ -38,9 +38,3 @@ def cyan(s: str) -> str:
 def reverse(s: str) -> str:
     """反显：背景是颜色，文字镂空"""
     return f"{REVERSE}{s}{RESET}"
-
-
-def note_on_hint(hint_colored: str, note: str) -> str:
-    """把默认提示追加到提示行末尾（上一行），避免默认提示另起一行"""
-    # 光标上移一行并回到行首，重写提示后清除行尾残留字符。
-    return f"\x1b[1A\r{hint_colored}{note}\x1b[K"

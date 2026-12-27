@@ -1,143 +1,105 @@
-import sys
 from typing import Literal
 
 from shared.receipt import Language
 
 from ..backends.models import Choice, Report
 from ..locales import bilingual, en_us, zh_cn
-from .backend_menu import select
-from .color import green, note_on_hint, red, yellow
-from .console_input import quick_edit
+from .backend_menu import select_backend
+from .color import green, yellow
 from .output import Output
+from .selection import format_option_lines, select_option
 
 
 class Console(Output):
-    def choose(self, title, options, default_option_index=0, note="") -> int | None:
-        """打印选择菜单，读取用户输入，校验后返回选中项的索引"""
+    def _format_menu_hint(self, *, bilingual_menu: bool) -> str:
+        if bilingual_menu:
+            zh, en = zh_cn.TEXT, en_us.TEXT
+            move = f"{zh['menu.choice.move']} / {en['menu.choice.move']}"
+            enter = en["menu.choice.enter"]
+            confirm = f"{zh['menu.choice.confirm']} / {en['menu.choice.confirm']}"
+        else:
+            move = self.tr("menu.choice.move")
+            enter = self.tr("menu.choice.enter")
+            confirm = self.tr("menu.choice.confirm")
+        return yellow(f"  ↑ ↓ ← → : {move}    {enter} : {confirm}")
+
+    def choose(
+        self,
+        title: str,
+        options: list[str],
+        default_option_index: int = 0,
+        *,
+        recommendation: str = "",
+        warning: str = "",
+        bilingual_menu: bool = False,
+    ) -> int | None:
+        """返回确认的选项索引。最后一项“退出”由菜单统一添加，选中时返回 None。"""
         self.separator()
+        if warning:
+            self.line(warning, yellow)
         self.line(title)
         self.line()
-        self._print_options(
-            self.text, options, default_option_index=default_option_index
-        )
-        if note:
-            self.line(note, green)
-            self.line()
-        # 单个 option 的文本可能有多行
-        # 此处 name 仅取第一行
-        default_option = options[default_option_index]
-        default_option_name = default_option.splitlines()[0]
-        return self._ask(
-            option_count=len(options),
-            default_option_index=default_option_index,
-            input_instruction=self.tr("menu.choice.default_hint"),
-            input_prompt_msg=self.tr("menu.choice.input_prompt"),
-            invalid_input_msg=self.tr("menu.choice.invalid_input"),
-            default_option_selected_msg=self.tr(
-                "menu.choice.default_selected", option=default_option_name
-            ),
+
+        # 语言菜单显示双语提示，之后使用用户选定的语言。
+        if bilingual_menu:
+            exit_label = (
+                zh_cn.TEXT["menu.choice.exit"] + " / " + en_us.TEXT["menu.choice.exit"]
+            )
+        else:
+            exit_label = self.tr("menu.choice.exit")
+        labels = [*options, exit_label]
+        hint = self._format_menu_hint(bilingual_menu=bilingual_menu)
+        selected = select_option(
+            labels,
+            default_option_index,
+            hint=hint,
+            recommendation=recommendation,
         )
 
-    def choose_language(self) -> int | None:
-        """选择语言专用菜单"""
-        en, zh = en_us.TEXT, zh_cn.TEXT
-        self.separator()
-        for text in (en, zh):
-            self.line(text["menu.language.title"])
-            self._print_options(
-                text,
-                [
-                    text["menu.language.simplified_chinese"],
-                    text["menu.language.english"],
-                ],
-                default_option_index=0,
-            )
+        # 只在确认后记录一次完整的选项和设备详情，包括选中“退出”时。
+        lines = []
+        for index, label in enumerate(labels):
+            option_lines = format_option_lines(label, index == selected, preview=False)
+            lines.extend(option_lines)
 
-        return self._ask(
-            option_count=2,
-            default_option_index=0,
-            input_instruction=bilingual("menu.choice.default_hint"),
-            input_prompt_msg=bilingual("menu.choice.input_prompt"),
-            invalid_input_msg=bilingual("menu.choice.invalid_input"),
-            default_option_selected_msg=zh["menu.choice.default_selected"].format(
-                option=zh["menu.language.simplified_chinese"]
-            ),
-        )
+        # 推荐标记固定在第一个可用后端旁。只有屏幕上的标记需要着色。
+        if recommendation:
+            heading = lines[0] + "  "
+            self._write(heading + recommendation, heading + green(recommendation))
+            lines = lines[1:]
+        self.line("\n".join(lines))
 
-    def _ask(
-        self,
-        option_count,
-        default_option_index,
-        *,
-        input_instruction,
-        input_prompt_msg,
-        invalid_input_msg,
-        default_option_selected_msg,
-    ) -> int | None:
-        """
-        读取并校验输入, 返回选项索引
-        选项 0 固定是 exit, 返回 None
-        """
-        print(input_instruction)
-        input_prompt = yellow(input_prompt_msg + " -> ")
-        while True:
-            # 提问前先清空 Windows 控制台里已经排队但还没被读取的按键
-            # 防止用户之前误按的键被菜单当成答案
-            if sys.stdin.isatty() and sys.platform == "win32":
-                import msvcrt
-
-                while msvcrt.kbhit():
-                    msvcrt.getch()
-            with quick_edit():
-                answer = input(input_prompt).strip()
-            self.journal.append(input_prompt_msg + " -> " + answer)
-            # 直接回车，选择默认选项
-            if not answer:
-                selected = green(default_option_selected_msg)
-                print(note_on_hint(input_prompt, selected))
-                self.journal.append(default_option_selected_msg)
-                return default_option_index
-            # exit
-            if answer == "0":
-                return None
-            # 输入了选项索引
-            # 选项文本的索引从 1 开始, 返回值要减 1
-            # 用户输入 1 其实是选择了 options[0]
-            if answer in map(str, range(1, option_count + 1)):
-                return int(answer) - 1
-            # 输入无效
-            self.line(invalid_input_msg, red)
-
-    def _print_options(self, text, options, default_option_index) -> None:
-        for index, option in enumerate(options):
-            # 默认标记只跟在选项标题行后；多行选项的详情不受影响。
-            marker = (
-                text["menu.choice.default_marker"]
-                if index == default_option_index
-                else ""
-            )
-            first_line, newline, rest = option.partition("\n")
-            # 打印的选项索引从 1 开始
-            # 因为 0 是固定 exit
-            self._write(
-                f"{index + 1}. {first_line}{marker}{newline}{rest}",
-                f"{index + 1}. {first_line}{green(marker)}{newline}{rest}",
-            )
-        self.line("0. " + text["menu.choice.exit"] + "\n")
+        if selected == len(options):
+            return None
+        return selected
 
     def ask_language(self) -> Language | None:
-        answer = self.choose_language()
-        if answer is None:  # 用户选择了 exit
+        en, zh = en_us.TEXT, zh_cn.TEXT
+        answer = self.choose(
+            f"{zh['menu.language.title']} / {en['menu.language.title']}",
+            [
+                f"{zh['menu.language.simplified_chinese']} / {en['menu.language.simplified_chinese']}",
+                bilingual("menu.language.english"),
+            ],
+            bilingual_menu=True,
+        )
+        if answer is None:
             return None
-        self.text = (zh_cn.TEXT, en_us.TEXT)[answer]
-        return (Language.ZH, Language.EN)[answer]
+        if answer == 0:
+            self.text = zh_cn.TEXT
+            return Language.ZH
 
-    def _yes_no(self, title: str, default: int = 0) -> bool | None:
+        self.text = en_us.TEXT
+        return Language.EN
+
+    def _yes_no(
+        self, title: str, default: int = 0, *, warning: str = ""
+    ) -> bool | None:
         options = [self.tr("menu.choice.yes"), self.tr("menu.choice.no")]
-        answer = self.choose(title, options, default)
-        if answer is None:  # 用户选择了 exit
+        answer = self.choose(title, options, default, warning=warning)
+        if answer is None:  # 退出时保留 None，交给提问方决定如何处理。
             return None
-        return answer == 0  # 0 = yes, 1 = no
+        return answer == 0  # 第一个选项是“是”，第二个选项是“否”。
 
     def ask_enable_mirrors(self) -> bool | None:
         return self._yes_no(self.tr("menu.mirrors.enable_pypi_mirrors"))
@@ -150,19 +112,20 @@ class Console(Output):
                 self.tr("menu.action.reinstall_backend"),
             ],
         )
-        if answer is None:  # 用户选择了 exit
+        if answer is None:
             return None
         return ("install", "reinstall")[answer]
 
     def ask_confirm(self) -> bool | None:
         # 重装会卸载旧后端，直接按回车默认取消。
-        self.line(self.tr("menu.reinstall.remove_existing_warning"), yellow)
+        warning = self.tr("menu.reinstall.remove_existing_warning")
         question = self.tr("menu.reinstall.confirm")
-        return self._yes_no(question, default=1)
+        return self._yes_no(question, default=1, warning=warning)
 
     def ask_backend(self, reports: list[Report]) -> Choice | None:
-        return select(self, reports)
+        return select_backend(self, reports)
 
     def ask_open_app(self) -> bool:
-        # 安装已经完成，选 0 和选“否”都表示不启动主程序。
-        return bool(self._yes_no(self.tr("menu.launch.confirm")))
+        # 安装已经完成，选“退出”和选“否”都表示不启动主程序。
+        question = self.tr("menu.launch.confirm")
+        return self._yes_no(question) is True

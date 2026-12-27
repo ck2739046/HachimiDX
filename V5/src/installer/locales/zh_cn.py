@@ -20,11 +20,9 @@ TEXT = {
     "menu.choice.exit": "退出",
     "menu.choice.yes": "是",
     "menu.choice.no": "否",
-    "menu.choice.default_marker": "（默认）",
-    "menu.choice.default_hint": "按回车选择默认项",
-    "menu.choice.input_prompt": "请输入选项编号",
-    "menu.choice.invalid_input": "输入无效，请重新输入。",
-    "menu.choice.default_selected": "默认选择「{option}」。",
+    "menu.choice.move": "选择",
+    "menu.choice.enter": "回车",
+    "menu.choice.confirm": "确认",
     # 安装选项和重装确认
     "menu.mirrors.enable_pypi_mirrors": "是否启用 PyPI 镜像加速下载？仅建议在中国大陆使用。",
     "menu.action.title": "请选择操作",
@@ -42,7 +40,7 @@ TEXT = {
     "backend.report.unknown_cpu": "未知 CPU",
     "backend.report.no_gpu_detected": "未检测到可用的显卡。",
     "menu.backend.title": "请选择要安装的推理后端",
-    "menu.backend.recommendation": "推荐安装 {backend}",
+    "menu.backend.recommendation": "推荐",
     "menu.backend.choose_dependency_set": "请选择要安装的依赖组合",
     # 各后端不满足硬件要求的原因
     "backend.requirement.missing_gpu_specs": "缺少必要的显卡信息。",
