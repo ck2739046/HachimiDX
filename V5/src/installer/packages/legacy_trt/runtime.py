@@ -10,13 +10,9 @@ from .archive import ARCHIVE, VERSION
 def remove_tree(path: Path, *, failure_code: str) -> OpResult[None]:
     # 目录原本不存在时可以继续。实际删除时的权限或占用错误必须保留。
     try:
-        path.lstat()
-    except FileNotFoundError:
-        return ok()
-    except OSError as exc:
-        return err("Cannot access directory", code=failure_code, error_raw=(path, exc))
-    try:
         shutil.rmtree(path)
+        return ok()
+    except FileNotFoundError:
         return ok()
     except OSError as exc:
         return err("Cannot delete directory", code=failure_code, error_raw=(path, exc))

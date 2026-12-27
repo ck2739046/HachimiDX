@@ -13,8 +13,9 @@ def _cleanup_failed_install(
     runner: Runner, *, wheel_started: bool, runtime_started: bool
 ) -> None:
     """只清理本次已开始部署的组件，清理失败另行报告，保留安装失败的原始原因。"""
-    if wheel_started or runtime_started:
+    if wheel_started:
         runner.notify("legacy_trt.cleanup.start")
+    # 按部署的相反顺序清理。即使 DLL 被占用，也要继续尝试卸载 wheel。
     if runtime_started:
         remove_result = runtime.remove(runner)
         if not remove_result.is_ok:
