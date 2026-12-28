@@ -1,9 +1,23 @@
 """安装器和 pip 依次追加同一份草稿，启动器在写入结束后发布。"""
 
 import os
+import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from shared.op_result import OpResult, err, ok
+
+# 只匹配 pip 时间戳后的候选包枚举，保留其他跳过原因和诊断正文。
+_PIP_CANDIDATE = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2},\d{3}[ \t]+(?:"
+    r"Found link |"
+    r"Skipping link: none of the wheel's tags |"
+    r"Skipping link: not a file: |"
+    r"Skipping link: unsupported archive format: |"
+    r"Skipping link: v?\d[\w.!+-]* Requires-Python |"
+    r"Given no hashes to check \d+ links for project .+: discarding no candidates\r?\n?\Z"
+    r")"
+)
 
 
 def prepare_log(draft: Path, formal: Path) -> OpResult[None]:
@@ -76,6 +90,22 @@ class InstallLog:
                 )
 
 
+def _copy_log(draft: Path, filtered: Path) -> bool:
+    """逐行校验 UTF-8，原样复制保留行，返回过滤后是否还有有效文本。"""
+    has_text = False
+    with (
+        draft.open(encoding="utf-8", newline="") as source,
+        filtered.open("w", encoding="utf-8", newline="") as target,
+    ):
+        for line in source:
+            if _PIP_CANDIDATE.match(line):
+                continue
+            target.write(line)
+            if not line.isspace():
+                has_text = True
+    return has_text
+
+
 def publish_log(draft: Path, formal: Path) -> OpResult[None]:
     """提前关窗也保留已写出的有效文本。发布失败时保留原件和草稿。"""
     try:
@@ -87,20 +117,17 @@ def publish_log(draft: Path, formal: Path) -> OpResult[None]:
                 error_raw=(draft, marker, formal),
             )
 
-        # 即使第一块已有可读文字也要读到末尾。提前关窗可能截断最后一个 UTF-8 字符。
-        has_text = False
-        with draft.open(encoding="utf-8") as stream:
-            while block := stream.read(64 * 1024):
-                if not block.isspace():
-                    has_text = True
-        if not has_text:
-            return err(
-                "Empty installation log",
-                code="bootstrap.log.empty",
-                error_raw=(draft, formal),
-            )
-        # 校验通过并关闭文件后再原子替换。多个会话共用正式路径，最后发布的生效。
-        os.replace(draft, formal)
+        # 在会话内生成副本，正式日志替换成功前保留完整草稿。
+        with TemporaryDirectory(dir=draft.parent) as folder:
+            filtered = Path(folder) / draft.name
+            if not _copy_log(draft, filtered):
+                return err(
+                    "Empty installation log",
+                    code="bootstrap.log.empty",
+                    error_raw=(draft, formal),
+                )
+            os.replace(filtered, formal)
+        draft.unlink()
         return ok()
     except (OSError, UnicodeError) as exc:
         return err(
